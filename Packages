@@ -254,19 +254,19 @@ Author: ryutadpole1
 Name: FutiOS
 
 Package: com.wat3ruse.pinteresti6fix
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm
 Maintainer: ryutadpole1
 Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
-Filename: debs/com.wat3ruse.pinteresti6fix_1.0.0_iphoneos-arm.deb
-Size: 5150
-MD5sum: 799fcf53e8da1d09a12e7541cc76ad8e
-SHA1: d4a34a0dd65aa1b24dc5f47710ab7e231baf363e
-SHA256: a6e0b9d4725f982cc2cabac8c2d0759ddff34d1e04bd90d8c76a478f4549d717
+Filename: debs/com.wat3ruse.pinteresti6fix_1.0.1_iphoneos-arm.deb
+Size: 5148
+MD5sum: fd441273508785b447d2082d3b6e68db
+SHA1: bffd8da1c321bd29044b7367a228e370ccd9ad1c
+SHA256: 9036243906a717813b2907a1e71a98294e924d9887f22b3a612afafcfcc241b1
 Section: Tweaks
-Description: Fixes Pinterest on iOS 6 by normalizing Pinterest URLs to HTTPS, sending a compatible browser User-Agent and headers, and keeping cookies enabled.
+Description: watint3rest fixes Pinterest on iOS 6 by normalizing Pinterest URLs to HTTPS, sending a compatible browser User-Agent and headers, and keeping cookies enabled.
 Author: ryutadpole1
-Name: wat3ruse - Pinterest iOS 6 Fix
+Name: watint3rest
 
 Package: com.wat3ruse.screenrecorder
 Version: 1.2.0

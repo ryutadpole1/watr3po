@@ -6,9 +6,9 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 6.
-- **wat3ruse - Pinterest iOS 6 Fix** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes Pinterest URLs to HTTPS, sends a compatible browser User-Agent and headers, and keeps cookies enabled.
+- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes Pinterest URLs to HTTPS, sends a compatible browser User-Agent and headers, and keeps cookies enabled.
 
-## Pinterest iOS 6 Fix 1.0.0
+## watint3rest 1.0.1
 
 - Targets the Pinterest app (`pinterest`) on iOS 6.
 - Rewrites `http://` Pinterest and pinimg URLs to HTTPS before the request is sent.
@@ -51,7 +51,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
   - `app/` — watcord3r app (programmatic iOS 6 UI, icons, `Info.plist`)
   - `Makefile`, `control`, `WRScreenRecorder.plist`, `build_linux.sh`
 - `futios/` — Theos source for FutiOS (ESPN scores/tables client, programmatic iOS 6 UI, bundled Let's Encrypt roots, icons, `build_linux.sh`)
-- `pinterestfix/` — Theos tweak source for the Pinterest iOS 6 fix
+- `pinterestfix/` — Theos tweak source for watint3rest
 - `debs/` — `.deb` packages installed by Cydia
 - `CydiaIcon.png` — 256×256 repo source icon shown in Cydia
 - `Packages` / `Packages.bz2` / `Packages.gz` — Cydia index generated with `dpkg-scanpackages`
@@ -60,7 +60,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 ## Add the repo in Cydia
 
 1. Sources → Edit → Add → `https://ryutadpole1.github.io/watr3po/`
-2. Install **watcord3r**, **FutiOS**, or **Pinterest iOS 6 Fix**
+2. Install **watcord3r**, **FutiOS**, or **watint3rest**
 3. Respring SpringBoard after installing watcord3r so MobileSubstrate loads the tweak and the app icon appears.
 
 ## Using watcord3r
@@ -72,7 +72,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 The app and tweak share state through `CFPreferences` and Darwin notifications. The recorder runs in SpringBoard so it can capture the whole display with `CARenderServerRenderDisplay` and encode with `AVAssetWriter`; no private headers are required.
 
-## Using Pinterest iOS 6 Fix
+## Using watint3rest
 
 - Install the package and launch Pinterest. MobileSubstrate loads the tweak only inside the `pinterest` app.
 - The tweak rewrites Pinterest HTTP URLs to HTTPS, adds a modern iPhone Safari User-Agent and the headers Pinterest expects, and keeps cookies enabled.
