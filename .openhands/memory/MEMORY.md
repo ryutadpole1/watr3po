@@ -12,3 +12,5 @@
 - Pinterest 3.8.1 API: login is `POST https://api.pinterest.com/v3/login/` with `username_or_email`, `password`, `first_login`; signup `register/email/`. `CBLPinterestClient requestWithMethod:` appends `client_id=1431599`, `timestamp`, `oauth_signature`. If 1.0.2 still fails, old client credentials are likely rejected server-side.
 - Theos environment is at `/home/openhands/theos` with clang 19, cctools ld64-956 and iOS 6.1 SDK from `itsMaz1n/ios-sdk`; `dpkg-scanpackages` must use `-m` to keep all package versions.
 - Git history was rewritten on 2026-12-21 to purge the old tweak; older commit hashes in the daily log are obsolete.
+
+- **Pinterest 1.0.8 confirmed working**: Pinterest stays open on iOS 6.1.4 after skipping the async CBLActiveUser notification/contact calls. Notification badges, recent contacts, and unseen-message counts are disabled by design.
