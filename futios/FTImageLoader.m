@@ -105,11 +105,11 @@ static NSMutableDictionary *FTPlayerImageRequests;
                     }
                     id thumb = player[@"strThumb"];
                     id cutout = player[@"strCutout"];
-                    if ([thumb isKindOfClass:[NSString class]] && [thumb length]) {
+                    if ([thumb isKindOfClass:[NSString class]] && [thumb hasPrefix:@"http"]) {
                         imageURL = thumb;
                         break;
                     }
-                    if ([cutout isKindOfClass:[NSString class]] && [cutout length]) {
+                    if ([cutout isKindOfClass:[NSString class]] && [cutout hasPrefix:@"http"]) {
                         imageURL = cutout;
                         break;
                     }
