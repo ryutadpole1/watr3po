@@ -267,9 +267,15 @@ typedef enum {
     }
 
     NSMutableArray *info = [NSMutableArray array];
-    void (^addInfo)(NSString *, NSString *) = ^(NSString *label, NSString *value) {
-        if (value.length) {
-            [info addObject:@{@"label": label, @"value": value}];
+    void (^addInfo)(NSString *, id) = ^(NSString *label, id value) {
+        NSString *text = nil;
+        if ([value isKindOfClass:[NSString class]]) {
+            text = value;
+        } else if ([value isKindOfClass:[NSNumber class]]) {
+            text = [value description];
+        }
+        if (text.length) {
+            [info addObject:@{@"label": label, @"value": text}];
         }
     };
     id teamObject = athlete[@"team"];
@@ -279,7 +285,7 @@ typedef enum {
     NSDictionary *position = [positionObject isKindOfClass:[NSDictionary class]] ? positionObject : @{};
     addInfo(@"Position", position[@"displayName"]);
     addInfo(@"Jersey", athlete[@"jersey"]);
-    addInfo(@"Age", [athlete[@"age"] description]);
+    addInfo(@"Age", athlete[@"age"]);
     addInfo(@"Date of birth", athlete[@"displayDOB"]);
     addInfo(@"Height", athlete[@"displayHeight"]);
     addInfo(@"Weight", athlete[@"displayWeight"]);

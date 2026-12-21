@@ -124,10 +124,10 @@ Architecture: iphoneos-arm
 Maintainer: ryutadpole1
 Depends: firmware (>= 6.0)
 Filename: debs/com.wat3ruse.futios_1.5.0_iphoneos-arm.deb
-Size: 519276
-MD5sum: 9e8c5fb4bdd0336ded995ec152d0b4ff
-SHA1: 08d7c6b7ecfe7191bc80248522d629c62d3da617
-SHA256: fbb12cdfdfc13ad3e202238a9d70671afab5e043f6040cfa37c0d8d613cd87b2
+Size: 519382
+MD5sum: 73e9290eca770d9b8225ee4924b2b6e4
+SHA1: 2672da0eec16b87e1965ba9d7924653b75b172f4
+SHA256: 8f2453f4dfac5aea3ca82aeb52f7b8f852861f3b773a8e31537af76eb7082d03
 Section: Utilities
 Description: FutiOS is an ESPN football scores, tables, lineups, news, TV and club-following client for iOS 6.
 Author: ryutadpole1
