@@ -18,6 +18,8 @@
 @property (nonatomic, assign) BOOL live;
 
 + (instancetype)matchFromEvent:(NSDictionary *)event;
++ (NSString *)normalizedName:(NSString *)name;
++ (BOOL)name:(NSString *)a matchesName:(NSString *)b;
 - (NSString *)displayStatus;
 
 @end

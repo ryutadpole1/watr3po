@@ -15,6 +15,8 @@
 @property (nonatomic, strong) NSArray *events;
 @property (nonatomic, strong) NSArray *lineups;
 @property (nonatomic, assign) NSInteger selectedLineup;
+@property (nonatomic, strong) NSDictionary *sofaPlayers;
+@property (nonatomic, assign) BOOL sofaRequested;
 @property (nonatomic, strong) NSArray *stats;
 @property (nonatomic, strong) NSArray *infoRows;
 @property (nonatomic, strong) NSTimer *refreshTimer;
@@ -203,6 +205,18 @@
     self.lineups = [self parseLineups:json];
     self.selectedLineup = (self.lineups.count > 0 && previousLineup < (NSInteger)self.lineups.count)
         ? previousLineup : 0;
+
+    if (self.lineups.count > 0 && !self.sofaRequested) {
+        self.sofaRequested = YES;
+        __weak FTMatchViewController *weakSelf = self;
+        [[FTClient sharedClient] fetchSofaScoreLineupForMatch:self.match completion:^(id json, NSError *error) {
+            if ([json isKindOfClass:[NSDictionary class]] && [json count] > 0) {
+                weakSelf.sofaPlayers = json;
+                [weakSelf.tableView reloadSections:[NSIndexSet indexSetWithIndex:1]
+                                 withRowAnimation:UITableViewRowAnimationNone];
+            }
+        }];
+    }
 
     NSMutableArray *stats = [NSMutableArray array];
     id boxscoreObject = json[@"boxscore"];
@@ -421,6 +435,26 @@
             }
             id shortNameObject = athlete[@"shortName"];
             NSString *shortName = [shortNameObject isKindOfClass:[NSString class]] ? shortNameObject : name;
+            if (shortName.length == 0) {
+                shortName = name;
+            }
+            id lastNameObject = athlete[@"lastName"];
+            NSString *lastName = [lastNameObject isKindOfClass:[NSString class]] ? lastNameObject : @"";
+
+            id athleteIdObject = athlete[@"id"];
+            NSString *athleteId = [athleteIdObject isKindOfClass:[NSString class]] || [athleteIdObject isKindOfClass:[NSNumber class]]
+                ? [athleteIdObject description] : @"";
+            NSString *headshotURL = nil;
+            id headshotObject = athlete[@"headshot"];
+            if ([headshotObject isKindOfClass:[NSDictionary class]]) {
+                id href = headshotObject[@"href"];
+                if ([href isKindOfClass:[NSString class]]) {
+                    headshotURL = href;
+                }
+            }
+            if (!headshotURL && athleteId.length > 0) {
+                headshotURL = [NSString stringWithFormat:@"https://a.espncdn.com/i/headshots/soccer/players/full/%@.png", athleteId];
+            }
 
             id jerseyObject = player[@"jersey"];
             NSString *jersey = [jerseyObject isKindOfClass:[NSString class]] || [jerseyObject isKindOfClass:[NSNumber class]]
@@ -446,6 +480,8 @@
             NSDictionary *entry = @{
                 @"name": name,
                 @"shortName": shortName,
+                @"lastName": lastName,
+                @"headshotURL": headshotURL ?: @"",
                 @"jersey": jersey,
                 @"position": position,
                 @"positionName": positionName,
@@ -524,13 +560,38 @@
     return self.lineups[self.selectedLineup];
 }
 
+- (NSDictionary *)sofaInfoForPlayer:(NSDictionary *)player {
+    if (self.sofaPlayers.count == 0 || ![player isKindOfClass:[NSDictionary class]]) {
+        return nil;
+    }
+    NSArray *candidates = @[player[@"name"] ?: @"", player[@"shortName"] ?: @"", player[@"lastName"] ?: @""];
+    for (NSString *candidate in candidates) {
+        NSString *key = [FTMatch normalizedName:candidate];
+        if (key.length && self.sofaPlayers[key]) {
+            return self.sofaPlayers[key];
+        }
+    }
+    NSString *name = player[@"name"];
+    if ([name isKindOfClass:[NSString class]]) {
+        NSArray *parts = [name componentsSeparatedByString:@" "];
+        if (parts.count > 1) {
+            NSString *key = [FTMatch normalizedName:parts.lastObject];
+            if (key.length && self.sofaPlayers[key]) {
+                return self.sofaPlayers[key];
+            }
+        }
+    }
+    return nil;
+}
+
 - (NSInteger)lineupRowCount {
     if (self.lineups.count == 0) {
         return 1;
     }
     NSDictionary *team = [self selectedLineupTeam];
+    NSArray *starters = team[@"starters"];
     NSArray *subs = team[@"subs"];
-    return 2 + (subs.count > 0 ? 1 + (NSInteger)subs.count : 0);
+    return 3 + (NSInteger)starters.count + (subs.count > 0 ? 1 + (NSInteger)subs.count : 0);
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -586,7 +647,11 @@
         if (indexPath.row == 0) return 44;
         if (indexPath.row == 1) return 430;
         if (indexPath.row == 2) return 22;
-        return 30;
+        NSDictionary *team = [self selectedLineupTeam];
+        NSInteger startersEnd = 3 + (NSInteger)[team[@"starters"] count];
+        if (indexPath.row < startersEnd) return 52;
+        if ([team[@"subs"] count] > 0 && indexPath.row == startersEnd) return 22;
+        return 52;
     }
     if (indexPath.section == 2) return 30;
     return 34;
@@ -676,6 +741,10 @@
             return cell;
         }
 
+        NSArray *starters = team[@"starters"];
+        NSArray *subs = team[@"subs"];
+        NSInteger startersEnd = 3 + (NSInteger)starters.count;
+
         if (indexPath.row == 2) {
             UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupSubheader"];
             if (!cell) {
@@ -685,29 +754,44 @@
                 cell.selectionStyle = UITableViewCellSelectionStyleNone;
                 cell.textLabel.font = [FTTheme boldFont:10];
                 cell.textLabel.textColor = [FTTheme muted];
-                cell.textLabel.text = @"SUBSTITUTES";
             }
+            cell.textLabel.text = @"STARTING XI";
             return cell;
         }
 
-        NSArray *subs = team[@"subs"];
-        NSInteger index = indexPath.row - 3;
-        NSDictionary *player = (index >= 0 && index < (NSInteger)subs.count) ? subs[index] : nil;
-        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupBench"];
-        if (!cell) {
-            cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"lineupBench"];
-            cell.backgroundColor = [FTTheme cell];
-            cell.contentView.backgroundColor = [FTTheme cell];
-            cell.selectionStyle = UITableViewCellSelectionStyleNone;
-            cell.textLabel.font = [FTTheme font:12];
-            cell.textLabel.textColor = [FTTheme text];
-            cell.detailTextLabel.font = [FTTheme font:10];
-            cell.detailTextLabel.textColor = [FTTheme muted];
+        if (indexPath.row >= 3 && indexPath.row < startersEnd) {
+            NSDictionary *player = starters[indexPath.row - 3];
+            FTLineupPlayerCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupFace"];
+            if (!cell) {
+                cell = [[FTLineupPlayerCell alloc] initWithStyle:UITableViewCellStyleDefault
+                                                 reuseIdentifier:@"lineupFace"];
+            }
+            [cell configureWithPlayer:player sofaInfo:[self sofaInfoForPlayer:player]];
+            return cell;
         }
-        NSString *jersey = player[@"jersey"] ?: @"";
-        NSString *name = player[@"shortName"] ?: player[@"name"] ?: @"";
-        cell.textLabel.text = jersey.length ? [NSString stringWithFormat:@"%@  %@", jersey, name] : name;
-        cell.detailTextLabel.text = player[@"position"] ?: @"";
+
+        if (subs.count > 0 && indexPath.row == startersEnd) {
+            UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupSubheader"];
+            if (!cell) {
+                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lineupSubheader"];
+                cell.backgroundColor = [FTTheme cell];
+                cell.contentView.backgroundColor = [FTTheme cell];
+                cell.selectionStyle = UITableViewCellSelectionStyleNone;
+                cell.textLabel.font = [FTTheme boldFont:10];
+                cell.textLabel.textColor = [FTTheme muted];
+            }
+            cell.textLabel.text = @"SUBSTITUTES";
+            return cell;
+        }
+
+        NSInteger index = indexPath.row - startersEnd - 1;
+        NSDictionary *player = (index >= 0 && index < (NSInteger)subs.count) ? subs[index] : nil;
+        FTLineupPlayerCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupFace"];
+        if (!cell) {
+            cell = [[FTLineupPlayerCell alloc] initWithStyle:UITableViewCellStyleDefault
+                                             reuseIdentifier:@"lineupFace"];
+        }
+        [cell configureWithPlayer:player sofaInfo:[self sofaInfoForPlayer:player]];
         return cell;
     }
 

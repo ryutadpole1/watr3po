@@ -4,6 +4,10 @@
 - (void)configureWithTeam:(NSDictionary *)team;
 @end
 
+@interface FTLineupPlayerCell : UITableViewCell
+- (void)configureWithPlayer:(NSDictionary *)player sofaInfo:(NSDictionary *)sofaInfo;
+@end
+
 @interface FTLineupSelectorCell : UITableViewCell
 @property (nonatomic, strong, readonly) UISegmentedControl *segments;
 - (void)configureWithSelected:(NSInteger)selected onChange:(void (^)(NSInteger index))onChange;

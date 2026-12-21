@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 
+@class FTMatch;
+
 typedef void (^FTJSONCompletion)(id json, NSError *error);
 
 @interface FTClient : NSObject
@@ -13,5 +15,6 @@ typedef void (^FTJSONCompletion)(id json, NSError *error);
 - (void)fetchTeamScheduleForTeam:(NSString *)teamId league:(NSString *)slug completion:(FTJSONCompletion)completion;
 - (void)searchTeams:(NSString *)query completion:(FTJSONCompletion)completion;
 - (void)fetchNewsWithCompletion:(FTJSONCompletion)completion;
+- (void)fetchSofaScoreLineupForMatch:(FTMatch *)match completion:(FTJSONCompletion)completion;
 
 @end

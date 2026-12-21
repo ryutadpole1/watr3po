@@ -48,6 +48,52 @@
     return info ?: @{@"name": @"Other Soccer", @"slug": @""};
 }
 
++ (NSString *)normalizedName:(NSString *)name {
+    if (![name isKindOfClass:[NSString class]]) {
+        return @"";
+    }
+    NSString *folded = [[name lowercaseString] stringByFoldingWithOptions:NSDiacriticInsensitiveSearch
+                                                                  locale:[[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"]];
+    NSMutableString *result = [NSMutableString string];
+    NSCharacterSet *letters = [NSCharacterSet alphanumericCharacterSet];
+    BOOL lastWasSpace = YES;
+    for (NSUInteger i = 0; i < folded.length; i++) {
+        unichar c = [folded characterAtIndex:i];
+        if ([letters characterIsMember:c]) {
+            [result appendFormat:@"%C", c];
+            lastWasSpace = NO;
+        } else if (!lastWasSpace) {
+            [result appendString:@" "];
+            lastWasSpace = YES;
+        }
+    }
+    return [result stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+}
+
++ (BOOL)name:(NSString *)a matchesName:(NSString *)b {
+    NSString *left = [self normalizedName:a];
+    NSString *right = [self normalizedName:b];
+    if (left.length == 0 || right.length == 0) {
+        return NO;
+    }
+    if ([left isEqualToString:right]) {
+        return YES;
+    }
+    if (left.length >= 4 && right.length >= 4 &&
+        ([left rangeOfString:right].location != NSNotFound ||
+         [right rangeOfString:left].location != NSNotFound)) {
+        return YES;
+    }
+    NSArray *leftWords = [left componentsSeparatedByString:@" "];
+    NSArray *rightWords = [right componentsSeparatedByString:@" "];
+    NSString *leftLast = leftWords.lastObject;
+    NSString *rightLast = rightWords.lastObject;
+    if (leftLast.length >= 4 && [leftLast isEqualToString:rightLast]) {
+        return YES;
+    }
+    return NO;
+}
+
 + (NSDate *)dateFromString:(NSString *)string {
     if (![string isKindOfClass:[NSString class]]) {
         return nil;

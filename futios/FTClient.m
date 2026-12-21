@@ -1,5 +1,6 @@
 #import "FTClient.h"
 #import "FTHTTP.h"
+#import "FTMatch.h"
 
 @implementation FTClient
 
@@ -67,6 +68,192 @@
 - (void)fetchSummaryForEvent:(NSString *)eventId league:(NSString *)slug completion:(FTJSONCompletion)completion {
     NSString *url = [NSString stringWithFormat:@"https://site.api.espn.com/apis/site/v2/sports/soccer/%@/summary?event=%@", slug, eventId];
     [self getJSON:url completion:completion];
+}
+
+
+- (NSString *)sofaTeamName:(id)object {
+    if ([object isKindOfClass:[NSString class]]) {
+        return object;
+    }
+    if ([object isKindOfClass:[NSDictionary class]]) {
+        id name = object[@"name"];
+        return [name isKindOfClass:[NSString class]] ? name : @"";
+    }
+    return @"";
+}
+
+- (NSDictionary *)sofaEventInObject:(id)object match:(FTMatch *)match {
+    if ([object isKindOfClass:[NSDictionary class]]) {
+        id homeObject = object[@"homeTeam"];
+        id awayObject = object[@"awayTeam"];
+        id eventId = object[@"id"];
+        if (homeObject && awayObject && eventId) {
+            NSString *home = [self sofaTeamName:homeObject];
+            NSString *away = [self sofaTeamName:awayObject];
+            BOOL namesMatch = [FTMatch name:home matchesName:match.home] &&
+                              [FTMatch name:away matchesName:match.away];
+            id timestampObject = object[@"startTimestamp"];
+            BOOL timeMatches = !match.kickoff || ![timestampObject isKindOfClass:[NSNumber class]] ||
+                fabs([timestampObject doubleValue] - [match.kickoff timeIntervalSince1970]) < 172800;
+            if (namesMatch && timeMatches) {
+                return object;
+            }
+        }
+        for (id value in [object allValues]) {
+            NSDictionary *found = [self sofaEventInObject:value match:match];
+            if (found) {
+                return found;
+            }
+        }
+    } else if ([object isKindOfClass:[NSArray class]]) {
+        for (id value in object) {
+            NSDictionary *found = [self sofaEventInObject:value match:match];
+            if (found) {
+                return found;
+            }
+        }
+    }
+    return nil;
+}
+
+- (void)fetchSofaLineupsForEvent:(NSDictionary *)event completion:(FTJSONCompletion)completion {
+    id eventId = event[@"id"];
+    if (![eventId isKindOfClass:[NSNumber class]] && ![eventId isKindOfClass:[NSString class]]) {
+        completion(nil, nil);
+        return;
+    }
+    NSString *url = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/event/%@/lineups", [eventId description]];
+    [self getJSON:url completion:^(id json, NSError *error) {
+        if (![json isKindOfClass:[NSDictionary class]]) {
+            completion(nil, error);
+            return;
+        }
+        completion([self parseSofaLineups:json], nil);
+    }];
+}
+
+- (void)fetchSofaEventsForMatch:(FTMatch *)match completion:(FTJSONCompletion)completion {
+    NSDate *base = match.kickoff ?: [NSDate date];
+    [self fetchSofaEventsForOffset:-1 base:base match:match completion:completion];
+}
+
+- (void)fetchSofaEventsForOffset:(NSInteger)offset
+                            base:(NSDate *)base
+                           match:(FTMatch *)match
+                      completion:(FTJSONCompletion)completion {
+    if (offset > 1) {
+        completion(nil, nil);
+        return;
+    }
+    NSDate *day = [base dateByAddingTimeInterval:86400.0 * offset];
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
+    formatter.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
+    formatter.dateFormat = @"yyyy-MM-dd";
+    NSString *url = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/sport/football/scheduled-events/%@",
+                     [formatter stringFromDate:day]];
+    [self getJSON:url completion:^(id json, NSError *error) {
+        NSDictionary *event = [self sofaEventInObject:json match:match];
+        if (event) {
+            [self fetchSofaLineupsForEvent:event completion:completion];
+            return;
+        }
+        [self fetchSofaEventsForOffset:offset + 1 base:base match:match completion:completion];
+    }];
+}
+
+- (NSDictionary *)parseSofaLineups:(NSDictionary *)json {
+    NSMutableDictionary *players = [NSMutableDictionary dictionary];
+    for (NSString *sideKey in @[@"home", @"away"]) {
+        id sideObject = json[sideKey];
+        if (![sideObject isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
+        id playersObject = sideObject[@"players"];
+        if (![playersObject isKindOfClass:[NSArray class]]) {
+            continue;
+        }
+        for (id entry in playersObject) {
+            if (![entry isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
+            id playerObject = entry[@"player"];
+            if (![playerObject isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
+            id nameObject = playerObject[@"name"];
+            id shortNameObject = playerObject[@"shortName"];
+            id lastNameObject = playerObject[@"lastName"];
+            NSString *name = [nameObject isKindOfClass:[NSString class]] ? nameObject : @"";
+            if (name.length == 0 && [shortNameObject isKindOfClass:[NSString class]]) {
+                name = shortNameObject;
+            }
+            if (name.length == 0) {
+                continue;
+            }
+
+            id ratingObject = nil;
+            id statsObject = entry[@"statistics"];
+            if ([statsObject isKindOfClass:[NSDictionary class]]) {
+                ratingObject = statsObject[@"rating"];
+            }
+            if (!ratingObject) {
+                ratingObject = entry[@"rating"];
+            }
+            NSNumber *rating = nil;
+            if ([ratingObject isKindOfClass:[NSNumber class]]) {
+                rating = ratingObject;
+            } else if ([ratingObject isKindOfClass:[NSString class]] && [ratingObject doubleValue] > 0) {
+                rating = @([ratingObject doubleValue]);
+            }
+
+            id playerId = playerObject[@"id"];
+            NSString *imageURL = nil;
+            if ([playerId isKindOfClass:[NSNumber class]] || [playerId isKindOfClass:[NSString class]]) {
+                imageURL = [NSString stringWithFormat:@"https://img.sofascore.com/api/v1/player/%@/image",
+                            [playerId description]];
+            }
+
+            NSMutableDictionary *info = [NSMutableDictionary dictionary];
+            info[@"name"] = name;
+            if ([shortNameObject isKindOfClass:[NSString class]]) info[@"shortName"] = shortNameObject;
+            if ([lastNameObject isKindOfClass:[NSString class]]) info[@"lastName"] = lastNameObject;
+            if (rating) info[@"rating"] = rating;
+            if (imageURL) info[@"imageURL"] = imageURL;
+
+            NSMutableArray *keys = [NSMutableArray array];
+            [keys addObject:name];
+            if ([shortNameObject isKindOfClass:[NSString class]]) [keys addObject:shortNameObject];
+            if ([lastNameObject isKindOfClass:[NSString class]]) [keys addObject:lastNameObject];
+            NSArray *parts = [name componentsSeparatedByString:@" "];
+            if (parts.count > 1) [keys addObject:parts.lastObject];
+            for (NSString *candidate in keys) {
+                NSString *key = [FTMatch normalizedName:candidate];
+                if (key.length) {
+                    players[key] = info;
+                }
+            }
+        }
+    }
+    return players;
+}
+
+- (void)fetchSofaScoreLineupForMatch:(FTMatch *)match completion:(FTJSONCompletion)completion {
+    if (!match) {
+        completion(nil, nil);
+        return;
+    }
+    NSString *query = [NSString stringWithFormat:@"%@ %@", match.home ?: @"", match.away ?: @""];
+    NSString *escaped = [query stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+    NSString *url = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/search/all?q=%@", escaped];
+    [self getJSON:url completion:^(id json, NSError *error) {
+        NSDictionary *event = [self sofaEventInObject:json match:match];
+        if (event) {
+            [self fetchSofaLineupsForEvent:event completion:completion];
+            return;
+        }
+        [self fetchSofaEventsForMatch:match completion:completion];
+    }];
 }
 
 @end

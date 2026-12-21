@@ -8,7 +8,7 @@ static NSArray *FTAnchorCertificates(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         NSMutableArray *certs = [NSMutableArray array];
-        for (NSString *name in @[@"isrg-root-yr", @"isrg-root-x1", @"usertrust-rsa"]) {
+        for (NSString *name in @[@"isrg-root-yr", @"isrg-root-x1", @"usertrust-rsa", @"starfield-g2"]) {
             NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"cer"];
             NSData *data = path ? [NSData dataWithContentsOfFile:path] : nil;
             if (!data) {
@@ -51,8 +51,9 @@ static NSArray *FTAnchorCertificates(void) {
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url
                                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                        timeoutInterval:20.0];
-    [request setValue:@"FutiOS/1.0 (iOS 6)" forHTTPHeaderField:@"User-Agent"];
-    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    [request setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 6_1_3 like Mac OS X) AppleWebKit/536.26 (KHTML, like Gecko) Version/6.0 Mobile/10B329 Safari/8536.25" forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"application/json, text/plain, */*" forHTTPHeaderField:@"Accept"];
+    [request setValue:@"https://www.sofascore.com/" forHTTPHeaderField:@"Referer"];
 
     self.buffer = [NSMutableData data];
     self.connection = [[NSURLConnection alloc] initWithRequest:request delegate:self startImmediately:NO];

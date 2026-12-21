@@ -1,5 +1,7 @@
 #import "FTLineupView.h"
 #import "FTTheme.h"
+#import "FTHTTP.h"
+#import <QuartzCore/QuartzCore.h>
 
 static NSString *FTPlayerPosition(NSDictionary *player) {
     NSString *position = player[@"position"];
@@ -447,6 +449,206 @@ static NSArray *FTSortedBySide(NSArray *players) {
     CGContextSetFillColorWithColor(context, lineColor.CGColor);
     CGContextFillEllipseInRect(context, CGRectMake(midX - 2, field.origin.y + penaltyHeight * 0.62, 4, 4));
     CGContextFillEllipseInRect(context, CGRectMake(midX - 2, CGRectGetMaxY(field) - penaltyHeight * 0.62, 4, 4));
+}
+
+@end
+
+
+#pragma mark - Player row
+
+@interface FTLineupImageLoader : NSObject
++ (void)loadImageAtURL:(NSString *)url completion:(void (^)(UIImage *image))completion;
+@end
+
+@implementation FTLineupImageLoader
+
++ (NSMutableDictionary *)cache {
+    static NSMutableDictionary *cache = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        cache = [NSMutableDictionary dictionary];
+    });
+    return cache;
+}
+
++ (void)loadImageAtURL:(NSString *)url completion:(void (^)(UIImage *))completion {
+    if (url.length == 0) {
+        completion(nil);
+        return;
+    }
+    id cached = [self cache][url];
+    if (cached) {
+        completion(cached == [NSNull null] ? nil : cached);
+        return;
+    }
+    [FTHTTP getURL:[NSURL URLWithString:url] completion:^(NSData *data, NSError *error) {
+        UIImage *image = (!error && data.length > 0) ? [UIImage imageWithData:data] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self cache][url] = image ?: [NSNull null];
+            completion(image);
+        });
+    }];
+}
+
+@end
+
+@interface FTLineupPlayerCell ()
+@property (nonatomic, strong) UIImageView *faceView;
+@property (nonatomic, strong) UILabel *initialsLabel;
+@property (nonatomic, strong) UILabel *nameLabel;
+@property (nonatomic, strong) UILabel *positionLabel;
+@property (nonatomic, strong) UILabel *ratingLabel;
+@property (nonatomic, copy) NSString *faceURL;
+@end
+
+@implementation FTLineupPlayerCell
+
+- (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (self) {
+        self.backgroundColor = [FTTheme cell];
+        self.contentView.backgroundColor = [FTTheme cell];
+        self.selectionStyle = UITableViewCellSelectionStyleNone;
+
+        _faceView = [[UIImageView alloc] initWithFrame:CGRectMake(14, 7, 38, 38)];
+        _faceView.contentMode = UIViewContentModeScaleAspectFill;
+        _faceView.clipsToBounds = YES;
+        _faceView.layer.cornerRadius = 19.0;
+        _faceView.layer.borderWidth = 1.0;
+        _faceView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.25].CGColor;
+        [self.contentView addSubview:_faceView];
+
+        _initialsLabel = [[UILabel alloc] initWithFrame:_faceView.bounds];
+        _initialsLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        _initialsLabel.backgroundColor = [UIColor clearColor];
+        _initialsLabel.textColor = [UIColor whiteColor];
+        _initialsLabel.font = [FTTheme boldFont:13];
+        _initialsLabel.textAlignment = NSTextAlignmentCenter;
+        [_faceView addSubview:_initialsLabel];
+
+        _nameLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+        _nameLabel.backgroundColor = [UIColor clearColor];
+        _nameLabel.textColor = [FTTheme text];
+        _nameLabel.font = [FTTheme font:13];
+        _nameLabel.adjustsFontSizeToFitWidth = YES;
+        _nameLabel.minimumScaleFactor = 0.8;
+        [self.contentView addSubview:_nameLabel];
+
+        _positionLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+        _positionLabel.backgroundColor = [UIColor clearColor];
+        _positionLabel.textColor = [FTTheme muted];
+        _positionLabel.font = [FTTheme font:10];
+        [self.contentView addSubview:_positionLabel];
+
+        _ratingLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+        _ratingLabel.backgroundColor = [FTTheme header];
+        _ratingLabel.textColor = [FTTheme muted];
+        _ratingLabel.font = [FTTheme boldFont:12];
+        _ratingLabel.textAlignment = NSTextAlignmentCenter;
+        _ratingLabel.clipsToBounds = YES;
+        _ratingLabel.layer.cornerRadius = 5.0;
+        [self.contentView addSubview:_ratingLabel];
+    }
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = self.contentView.bounds.size.width;
+    self.faceView.frame = CGRectMake(14, 7, 38, 38);
+    self.initialsLabel.frame = self.faceView.bounds;
+    self.nameLabel.frame = CGRectMake(60, 7, width - 60 - 62, 19);
+    self.positionLabel.frame = CGRectMake(60, 27, width - 60 - 62, 14);
+    self.ratingLabel.frame = CGRectMake(width - 54, 13, 42, 24);
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    self.faceURL = nil;
+    self.faceView.image = nil;
+    self.initialsLabel.hidden = NO;
+}
+
+- (void)configureWithPlayer:(NSDictionary *)player sofaInfo:(NSDictionary *)sofaInfo {
+    NSString *name = player[@"shortName"];
+    if (![name isKindOfClass:[NSString class]] || name.length == 0) {
+        name = player[@"name"];
+    }
+    if (![name isKindOfClass:[NSString class]]) {
+        name = @"";
+    }
+    self.nameLabel.text = name;
+
+    NSString *position = player[@"position"];
+    NSString *positionName = player[@"positionName"];
+    if ([positionName isKindOfClass:[NSString class]] && positionName.length) {
+        position = positionName;
+    }
+    if (![position isKindOfClass:[NSString class]]) {
+        position = @"";
+    }
+    NSString *jersey = player[@"jersey"];
+    if ([jersey isKindOfClass:[NSString class]] && jersey.length) {
+        position = [NSString stringWithFormat:@"#%@ · %@", jersey, position];
+    }
+    self.positionLabel.text = position;
+
+    NSArray *parts = [name componentsSeparatedByString:@" "];
+    NSMutableString *initials = [NSMutableString string];
+    for (NSString *part in parts) {
+        if (part.length > 0 && initials.length < 2) {
+            [initials appendString:[[part substringToIndex:1] uppercaseString]];
+        }
+    }
+    if (initials.length == 0) {
+        initials = [@"?" mutableCopy];
+    }
+    self.initialsLabel.text = initials;
+
+    NSUInteger hash = labs((long)[name hash]);
+    CGFloat hue = (CGFloat)(hash % 360) / 360.0;
+    self.faceView.backgroundColor = [UIColor colorWithHue:hue saturation:0.42 brightness:0.52 alpha:1.0];
+
+    NSNumber *rating = sofaInfo[@"rating"];
+    if ([rating isKindOfClass:[NSNumber class]]) {
+        self.ratingLabel.text = [NSString stringWithFormat:@"%.1f", [rating doubleValue]];
+        CGFloat value = [rating doubleValue];
+        UIColor *color = value >= 7.0
+            ? [UIColor colorWithRed:0.05 green:0.62 blue:0.28 alpha:1.0]
+            : (value >= 6.0
+                ? [UIColor colorWithRed:0.82 green:0.55 blue:0.08 alpha:1.0]
+                : [UIColor colorWithRed:0.62 green:0.18 blue:0.18 alpha:1.0]);
+        self.ratingLabel.backgroundColor = [color colorWithAlphaComponent:0.32];
+        self.ratingLabel.textColor = color;
+    } else {
+        self.ratingLabel.text = @"–";
+        self.ratingLabel.backgroundColor = [FTTheme header];
+        self.ratingLabel.textColor = [FTTheme muted];
+    }
+
+    NSString *faceURL = sofaInfo[@"imageURL"];
+    if (![faceURL isKindOfClass:[NSString class]] || faceURL.length == 0) {
+        faceURL = player[@"headshotURL"];
+    }
+    if (![faceURL isKindOfClass:[NSString class]]) {
+        faceURL = nil;
+    }
+    self.faceURL = faceURL;
+    self.faceView.image = nil;
+    self.initialsLabel.hidden = NO;
+    if (faceURL.length > 0) {
+        __weak FTLineupPlayerCell *weakSelf = self;
+        [FTLineupImageLoader loadImageAtURL:faceURL completion:^(UIImage *image) {
+            FTLineupPlayerCell *strongSelf = weakSelf;
+            if (!strongSelf || ![strongSelf.faceURL isEqualToString:faceURL]) {
+                return;
+            }
+            if (image) {
+                strongSelf.faceView.image = image;
+                strongSelf.initialsLabel.hidden = YES;
+            }
+        }];
+    }
 }
 
 @end
