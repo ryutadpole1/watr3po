@@ -134,7 +134,7 @@
     NSDictionary *header = [headerObject isKindOfClass:[NSDictionary class]] ? headerObject : @{};
     id competitionsObject = header[@"competitions"];
     NSArray *competitions = [competitionsObject isKindOfClass:[NSArray class]] ? competitionsObject : @[];
-    NSDictionary *competition = competitions.count > 0 ? competitions[0] : nil;
+    NSDictionary *competition = (competitions.count > 0 && [competitions[0] isKindOfClass:[NSDictionary class]]) ? competitions[0] : nil;
 
     id statusObject = competition[@"status"];
     NSDictionary *status = [statusObject isKindOfClass:[NSDictionary class]] ? statusObject : @{};

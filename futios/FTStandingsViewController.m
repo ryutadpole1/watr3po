@@ -58,7 +58,7 @@
 - (void)parseStandings:(NSDictionary *)json {
     id childrenObject = json[@"children"];
     NSArray *children = [childrenObject isKindOfClass:[NSArray class]] ? childrenObject : @[];
-    NSDictionary *child = children.count > 0 ? children[0] : nil;
+    NSDictionary *child = (children.count > 0 && [children[0] isKindOfClass:[NSDictionary class]]) ? children[0] : nil;
     id standingsObject = child[@"standings"];
     NSDictionary *standings = [standingsObject isKindOfClass:[NSDictionary class]] ? standingsObject : @{};
     id entriesObject = standings[@"entries"];
@@ -67,6 +67,9 @@
     NSMutableArray *rows = [NSMutableArray array];
     NSInteger position = 0;
     for (NSDictionary *entry in entries) {
+        if (![entry isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
         position++;
         [rows addObject:[FTStanding standingFromEntry:entry fallbackRank:position]];
     }
