@@ -23,6 +23,12 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - Leaves `api.pinterest.com` requests alone so the app's OAuth signature and login/signup flow stay valid.
 - Kept the shared cookie store on `Always`; this was removed in 1.0.3.
 
+## FutiOS 1.6.2
+
+- Fixes the direct launch/load crash introduced in 1.6.1 on iOS 5. The iOS 5 path no longer sets custom anchor arrays or calls default authentication handling; it evaluates the server trust with the system trust store and uses the resulting credential.
+- Keeps the bundled-root and system-root fallback on iOS 6.
+- Logs `[FutiOS] TLS <host> system status=<n> result=<n>` on iOS 5.
+
 ## FutiOS 1.6.1
 
 - Fixes `NSURLErrorDomain -1012` on iOS 5 emulators and devices with user-installed root profiles. The TLS handler now lets iOS use its system trust store in addition to the bundled roots, and falls back to default handling instead of cancelling the authentication challenge.

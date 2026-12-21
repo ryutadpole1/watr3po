@@ -1,7 +1,17 @@
 #import "FTHTTP.h"
 #import <Security/Security.h>
+#import <UIKit/UIKit.h>
 
 static NSMutableSet *FTActiveConnections = nil;
+
+static BOOL FTIsIOS5OrEarlier(void) {
+    static BOOL isIOS5 = NO;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        isIOS5 = [[[UIDevice currentDevice] systemVersion] floatValue] < 6.0;
+    });
+    return isIOS5;
+}
 
 static NSArray *FTAnchorCertificatesForHost(NSString *host) {
     static NSArray *allAnchors = nil;
@@ -84,24 +94,42 @@ static NSArray *FTAnchorCertificatesForHost(NSString *host) {
     if ([challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust]) {
         SecTrustRef trust = challenge.protectionSpace.serverTrust;
         NSString *host = challenge.protectionSpace.host ?: @"";
+        SecTrustResultType result = kSecTrustResultInvalid;
+        OSStatus status = errSecParam;
+
+        if (trust && FTIsIOS5OrEarlier()) {
+            // iOS 5 is sensitive to custom anchor arrays. Let its system trust store
+            // (including installed root profiles) validate the chain first.
+            status = SecTrustEvaluate(trust, &result);
+            NSLog(@"[FutiOS] TLS %@ system status=%d result=%d", host, (int)status, (int)result);
+            if (status == errSecSuccess &&
+                (result == kSecTrustResultProceed || result == kSecTrustResultUnspecified)) {
+                NSURLCredential *credential = [NSURLCredential credentialForTrust:trust];
+                if (credential) {
+                    [challenge.sender useCredential:credential forAuthenticationChallenge:challenge];
+                    return;
+                }
+            }
+            [challenge.sender cancelAuthenticationChallenge:challenge];
+            return;
+        }
+
         NSArray *anchors = FTAnchorCertificatesForHost(host);
         if (trust && anchors.count > 0) {
             SecTrustSetAnchorCertificates(trust, (__bridge CFArrayRef)anchors);
             SecTrustSetAnchorCertificatesOnly(trust, false);
-
-            SecTrustResultType result = kSecTrustResultInvalid;
-            OSStatus status = SecTrustEvaluate(trust, &result);
+            status = SecTrustEvaluate(trust, &result);
             NSLog(@"[FutiOS] TLS %@ anchors=%lu status=%d result=%d", host, (unsigned long)anchors.count, (int)status, (int)result);
             if (status == errSecSuccess &&
                 (result == kSecTrustResultProceed || result == kSecTrustResultUnspecified)) {
-                [challenge.sender useCredential:[NSURLCredential credentialForTrust:trust]
-                     forAuthenticationChallenge:challenge];
-                return;
+                NSURLCredential *credential = [NSURLCredential credentialForTrust:trust];
+                if (credential) {
+                    [challenge.sender useCredential:credential forAuthenticationChallenge:challenge];
+                    return;
+                }
             }
         }
-        // Let iOS validate with its system trust store when the bundled roots do not match.
-        // This also honors user-installed root profiles on old iOS versions.
-        [challenge.sender performDefaultHandlingForAuthenticationChallenge:challenge];
+        [challenge.sender cancelAuthenticationChallenge:challenge];
         return;
     }
     [challenge.sender performDefaultHandlingForAuthenticationChallenge:challenge];
