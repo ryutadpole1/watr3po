@@ -7,8 +7,6 @@
 static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCenter";
 static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
 
-@interface WROverlay () <UIAlertViewDelegate>
-@end
 
 @implementation WROverlay {
     UIWindow *_buttonWindow;
@@ -128,18 +126,7 @@ static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
 }
 
 - (void)_reviewDiscardTapped {
-    UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Discard recording?"
-                                                    message:@"This video will be deleted."
-                                                   delegate:self
-                                          cancelButtonTitle:@"Keep"
-                                          otherButtonTitles:@"Discard", nil];
-    [alert show];
-}
-
-- (void)alertView:(UIAlertView *)alertView clickedButtonAtIndex:(NSInteger)buttonIndex {
-    if (buttonIndex == 1) {
-        [[WRScreenRecorder sharedRecorder] discardRecording];
-    }
+    [[WRScreenRecorder sharedRecorder] discardRecording];
 }
 
 #pragma mark - Windows

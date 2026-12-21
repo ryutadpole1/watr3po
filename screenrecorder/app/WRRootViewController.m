@@ -355,6 +355,13 @@ static void WRStateChangedCallback(CFNotificationCenterRef center,
 }
 
 - (void)_cancelTapped {
+    if ([WRStringPref(@"state") isEqualToString:@"review"]) {
+        WRPost(WRCancelCommand);
+        _statusLabel.text = @"Discarding...";
+        _statusLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
+        [self performSelector:@selector(reloadState) withObject:nil afterDelay:0.6];
+        return;
+    }
     UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Discard recording?"
                                                     message:@"The video will not be saved."
                                                    delegate:self
