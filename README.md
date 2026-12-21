@@ -5,7 +5,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 ## Packages
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
-- **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 6.
+- **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 5 and iOS 6.
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes Pinterest web URLs to HTTPS, sends a compatible browser User-Agent and headers for web content, keeps cookies enabled, and leaves signed API requests untouched.
 
 ## watint3rest 1.0.2
@@ -15,6 +15,13 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - Sends an iPhone Safari User-Agent, Referer, Accept-Language, and Pinterest app-state header for web content.
 - Leaves `api.pinterest.com` requests alone so the app's OAuth signature and login/signup flow stay valid.
 - Keeps the shared cookie store on `Always` so login and session cookies survive the old app's request handling.
+
+## FutiOS 1.6.0
+
+- Runs on iOS 5.0 and later. The deployment target and `MinimumOSVersion` are now 5.0.
+- Adds runtime compatibility shims for iOS 5: array and dictionary subscripting, and a refresh button fallback for screens that use `UIRefreshControl` on iOS 6.
+- Keeps the same armv7 build and package ID, so iOS 6 users update normally.
+- Uses the iOS 6.1 SDK with `LC_VERSION_MIN_IPHONEOS 5.0`; `UIRefreshControl` is the only weak-linked UIKit class.
 
 ## FutiOS 1.5.8
 
@@ -51,7 +58,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
   - `Tweak.x`, `WRScreenRecorder.{h,m}`, `WROverlay.{h,m}` — SpringBoard tweak
   - `app/` — watcord3r app (programmatic iOS 6 UI, icons, `Info.plist`)
   - `Makefile`, `control`, `WRScreenRecorder.plist`, `build_linux.sh`
-- `futios/` — Theos source for FutiOS (ESPN scores/tables client, programmatic iOS 6 UI, bundled Let's Encrypt roots, icons, `build_linux.sh`)
+- `futios/` — Theos source for FutiOS (ESPN scores/tables client, programmatic iOS 5/6 UI, bundled Let's Encrypt roots, icons, `build_linux.sh`)
 - `pinterestfix/` — Theos tweak source for watint3rest
 - `debs/` — `.deb` packages installed by Cydia
 - `CydiaIcon.png` — 256×256 repo source icon shown in Cydia
@@ -88,7 +95,7 @@ FutiOS has four tabs:
 - **Tables** — choose a league and view its current standings.
 - **Info** — version and credits.
 
-Tap a match to see both club crests, the club names, the score in the middle, and the goalscorers under each club, followed by goals, cards and substitutions, both lineups with formations and substitutes, team stats, venue and attendance. Tap any player on the pitch or bench for their profile, stats, career and recent matches. Player photos and match ratings come from SofaScore; fallback photos are used only when SofaScore has no image. If ESPN has not published lineups yet, the app says so instead of showing an empty section. Data comes from ESPN's public soccer API. FutiOS is unofficial and is not affiliated with ESPN, FotMob, or any league. It bundles the Let's Encrypt, GTS and GlobalSign roots it needs because iOS 6's trust store predates them.
+Tap a match to see both club crests, the club names, the score in the middle, and the goalscorers under each club, followed by goals, cards and substitutions, both lineups with formations and substitutes, team stats, venue and attendance. Tap any player on the pitch or bench for their profile, stats, career and recent matches. Player photos and match ratings come from SofaScore; fallback photos are used only when SofaScore has no image. If ESPN has not published lineups yet, the app says so instead of showing an empty section. Data comes from ESPN's public soccer API. FutiOS is unofficial and is not affiliated with ESPN, FotMob, or any league. It bundles the Let's Encrypt, GTS and GlobalSign roots it needs because the iOS 5/6 trust store predates them.
 
 ## Repo icon
 
@@ -107,7 +114,7 @@ make package FINALPACKAGE=1
 
 ### Linux
 
-`ld64.lld` cannot link armv7 Mach-O, so use the cctools `ld64` that ships with the Theos Linux toolchain. The build targets iOS 6.0 with the iOS 6.1 SDK:
+`ld64.lld` cannot link armv7 Mach-O, so use the cctools `ld64` that ships with the Theos Linux toolchain. watcord3r targets iOS 6.0; FutiOS targets iOS 5.0. Both use the iOS 6.1 SDK:
 
 ```
 # Theos toolchain provides clang and cctools ld64-609.
@@ -123,7 +130,7 @@ cd futios
 ./build_linux.sh
 ```
 
-`build_linux.sh` builds the tweak and the app with `TARGET_STRIP=: TARGET_CODESIGN=`, signs both with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz; Theos' `make package` hangs in `fakeroot-sysv` here). The Makefiles select the 6.1 SDK, cctools `ld`, and `LC_VERSION_MIN_IPHONEOS 6.0` on Linux. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
+`build_linux.sh` builds the tweak and the app with `TARGET_STRIP=: TARGET_CODESIGN=`, signs both with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz; Theos' `make package` hangs in `fakeroot-sysv` here). The Makefiles select the 6.1 SDK and cctools `ld`; watcord3r produces `LC_VERSION_MIN_IPHONEOS 6.0`, while FutiOS produces `LC_VERSION_MIN_IPHONEOS 5.0`. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
 
 ## ⚠️ Token safety
 
