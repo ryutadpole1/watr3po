@@ -24,5 +24,5 @@ cp .theos/obj/WRScreenRecorder.dylib .theos/_/Library/MobileSubstrate/DynamicLib
 chmod 755 .theos/_/Library/MobileSubstrate/DynamicLibraries/WRScreenRecorder.dylib
 chmod 644 .theos/_/DEBIAN/control .theos/_/Library/MobileSubstrate/DynamicLibraries/WRScreenRecorder.plist
 chmod -R g-s .theos/_
-dpkg-deb --root-owner-group -b .theos/_ "$DEB"
+dpkg-deb -Zgzip --root-owner-group -b .theos/_ "$DEB"
 echo "built $DEB"
