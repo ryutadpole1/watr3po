@@ -1,4 +1,4 @@
-# watr3po — Cydia Repo
+# watr3po
 
 Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
