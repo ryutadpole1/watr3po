@@ -1,8 +1,8 @@
 Package: com.wat3ruse.pinteresti6fix
 Name: watint3rest
-Version: 1.0.7
+Version: 1.0.8
 Architecture: iphoneos-arm
-Description: watint3rest 1.0.7 logs uncaught exceptions and guards the CBLActiveUser response parsers that crash Pinterest 3.8.1 after login on iOS 6, including suggestedInterests and notification counts. It does not modify requests.
+Description: watint3rest 1.0.8 skips the CBLActiveUser notification/contact calls whose completion blocks crash Pinterest 3.8.1 after login on iOS 6, and keeps exception guards on the array getters. It does not modify requests.
 Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
 Section: Tweaks
 Maintainer: ryutadpole1

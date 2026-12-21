@@ -73,20 +73,16 @@ static void Wat3ruseUncaughtExceptionHandler(NSException *exception) {
     @catch (NSException *e) { Wat3ruseLogException(@"facebookFriends", e); return [NSMutableArray array]; }
 }
 - (void)loadRecentContactsWithBlock:(id)block {
-    @try { %orig; }
-    @catch (NSException *e) { Wat3ruseLogException(@"loadRecentContactsWithBlock", e); }
+    NSLog(@"[wat3ruse] skipping loadRecentContactsWithBlock to avoid async block crash");
 }
 - (void)checkUnseenNotificationCountWithSuccess:(id)success andFailure:(id)failure {
-    @try { %orig; }
-    @catch (NSException *e) { Wat3ruseLogException(@"checkUnseenNotificationCount", e); }
+    NSLog(@"[wat3ruse] skipping checkUnseenNotificationCount to avoid async block crash");
 }
 - (void)clearUnseenMessageCountWithSuccess:(id)success failure:(id)failure {
-    @try { %orig; }
-    @catch (NSException *e) { Wat3ruseLogException(@"clearUnseenMessageCount", e); }
+    NSLog(@"[wat3ruse] skipping clearUnseenMessageCount to avoid async block crash");
 }
 - (void)backgroundUpdateBadgeCountWithCompletion:(id)completion {
-    @try { %orig; }
-    @catch (NSException *e) { Wat3ruseLogException(@"backgroundUpdateBadgeCount", e); }
+    NSLog(@"[wat3ruse] skipping backgroundUpdateBadgeCount to avoid async block crash");
 }
 %end
 
@@ -111,5 +107,5 @@ static void Wat3ruseUncaughtExceptionHandler(NSException *exception) {
 
 %ctor {
     NSSetUncaughtExceptionHandler(&Wat3ruseUncaughtExceptionHandler);
-    NSLog(@"[wat3ruse] Pinterest iOS 6 fix 1.0.7 loaded");
+    NSLog(@"[wat3ruse] Pinterest iOS 6 fix 1.0.8 loaded");
 }
