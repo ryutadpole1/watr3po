@@ -147,8 +147,17 @@
     NSDictionary *status = [statusObject isKindOfClass:[NSDictionary class]] ? statusObject : @{};
     id typeObject = status[@"type"];
     NSDictionary *statusType = [typeObject isKindOfClass:[NSDictionary class]] ? typeObject : @{};
-    self.match.state = statusType[@"state"] ?: self.match.state;
-    self.match.status = statusType[@"shortDetail"] ?: statusType[@"detail"] ?: self.match.status;
+    id stateObject = statusType[@"state"];
+    if ([stateObject isKindOfClass:[NSString class]]) {
+        self.match.state = stateObject;
+    }
+    id shortDetail = statusType[@"shortDetail"];
+    id detail = statusType[@"detail"];
+    if ([shortDetail isKindOfClass:[NSString class]]) {
+        self.match.status = shortDetail;
+    } else if ([detail isKindOfClass:[NSString class]]) {
+        self.match.status = detail;
+    }
     self.match.live = [self.match.state isEqualToString:@"in"];
 
     id competitorsObject = competition[@"competitors"];
@@ -157,16 +166,22 @@
         if (![competitor isKindOfClass:[NSDictionary class]]) {
             continue;
         }
-        NSString *side = competitor[@"homeAway"];
+        id sideObject = competitor[@"homeAway"];
+        NSString *side = [sideObject isKindOfClass:[NSString class]] ? sideObject : @"";
         id teamObject = competitor[@"team"];
         NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
-        NSString *name = team[@"displayName"] ?: team[@"name"];
-        NSString *teamId = [team[@"id"] description];
+        id nameObject = team[@"displayName"] ?: team[@"name"];
+        NSString *name = [nameObject isKindOfClass:[NSString class]] ? nameObject : @"";
+        id teamIdObject = team[@"id"];
+        NSString *teamId = [teamIdObject isKindOfClass:[NSString class]] || [teamIdObject isKindOfClass:[NSNumber class]]
+            ? [teamIdObject description] : @"";
         id scoreObject = competitor[@"score"];
         NSString *score = @"0";
         if ([scoreObject isKindOfClass:[NSDictionary class]]) {
-            score = [scoreObject[@"displayValue"] description] ?: [scoreObject[@"value"] description] ?: @"0";
-        } else if (scoreObject) {
+            id display = scoreObject[@"displayValue"] ?: scoreObject[@"value"];
+            score = [display isKindOfClass:[NSString class]] || [display isKindOfClass:[NSNumber class]]
+                ? [display description] : @"0";
+        } else if ([scoreObject isKindOfClass:[NSString class]] || [scoreObject isKindOfClass:[NSNumber class]]) {
             score = [scoreObject description];
         }
         if ([side isEqualToString:@"home"]) {
@@ -375,7 +390,8 @@
         }
         id teamObject = teamRoster[@"team"];
         NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
-        NSString *teamName = team[@"displayName"] ?: @"";
+        id teamNameObject = team[@"displayName"];
+        NSString *teamName = [teamNameObject isKindOfClass:[NSString class]] ? teamNameObject : @"";
         id formationObject = teamRoster[@"formation"];
         NSString *formation = [formationObject isKindOfClass:[NSString class]] ? formationObject : @"";
 
@@ -398,15 +414,24 @@
             }
             id athleteObject = player[@"athlete"];
             NSDictionary *athlete = [athleteObject isKindOfClass:[NSDictionary class]] ? athleteObject : @{};
-            NSString *name = athlete[@"displayName"] ?: @"";
-            NSString *jersey = [player[@"jersey"] description] ?: @"";
+            id nameObject = athlete[@"displayName"];
+            NSString *name = [nameObject isKindOfClass:[NSString class]] ? nameObject : @"";
             if (name.length == 0) {
                 continue;
             }
+            id jerseyObject = player[@"jersey"];
+            NSString *jersey = [jerseyObject isKindOfClass:[NSString class]] || [jerseyObject isKindOfClass:[NSNumber class]]
+                ? [jerseyObject description] : @"";
             id positionObject = player[@"position"];
             NSString *position = @"";
             if ([positionObject isKindOfClass:[NSDictionary class]]) {
-                position = positionObject[@"abbreviation"] ?: positionObject[@"displayName"] ?: @"";
+                id abbreviation = positionObject[@"abbreviation"];
+                id displayName = positionObject[@"displayName"];
+                if ([abbreviation isKindOfClass:[NSString class]]) {
+                    position = abbreviation;
+                } else if ([displayName isKindOfClass:[NSString class]]) {
+                    position = displayName;
+                }
             } else if ([positionObject isKindOfClass:[NSString class]]) {
                 position = positionObject;
             }

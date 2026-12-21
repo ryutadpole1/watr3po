@@ -71,7 +71,9 @@
 
 + (instancetype)matchFromEvent:(NSDictionary *)event {
     FTMatch *match = [[FTMatch alloc] init];
-    match.eventId = [event[@"id"] description] ?: @"";
+    id eventIdObject = event[@"id"];
+    match.eventId = [eventIdObject isKindOfClass:[NSString class]] || [eventIdObject isKindOfClass:[NSNumber class]]
+        ? [eventIdObject description] : @"";
     NSDictionary *leagueInfo = [self leagueInfoForEvent:event];
     match.league = leagueInfo[@"name"];
     match.leagueSlug = leagueInfo[@"slug"];
@@ -84,8 +86,20 @@
     id typeObject = status[@"type"];
     NSDictionary *statusType = [typeObject isKindOfClass:[NSDictionary class]] ? typeObject : @{};
 
-    match.state = statusType[@"state"] ?: @"pre";
-    match.status = statusType[@"shortDetail"] ?: statusType[@"detail"] ?: statusType[@"description"] ?: @"";
+    id stateObject = statusType[@"state"];
+    match.state = [stateObject isKindOfClass:[NSString class]] ? stateObject : @"pre";
+    id shortDetail = statusType[@"shortDetail"];
+    id detail = statusType[@"detail"];
+    id description = statusType[@"description"];
+    if ([shortDetail isKindOfClass:[NSString class]]) {
+        match.status = shortDetail;
+    } else if ([detail isKindOfClass:[NSString class]]) {
+        match.status = detail;
+    } else if ([description isKindOfClass:[NSString class]]) {
+        match.status = description;
+    } else {
+        match.status = @"";
+    }
     match.live = [match.state isEqualToString:@"in"];
 
     id competitorsObject = competition[@"competitors"];
@@ -94,16 +108,22 @@
         if (![competitor isKindOfClass:[NSDictionary class]]) {
             continue;
         }
-        NSString *side = competitor[@"homeAway"];
+        id sideObject = competitor[@"homeAway"];
+        NSString *side = [sideObject isKindOfClass:[NSString class]] ? sideObject : @"";
         id teamObject = competitor[@"team"];
         NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
-        NSString *name = team[@"displayName"] ?: team[@"name"] ?: @"";
-        NSString *teamId = [team[@"id"] description] ?: @"";
+        id nameObject = team[@"displayName"] ?: team[@"name"];
+        NSString *name = [nameObject isKindOfClass:[NSString class]] ? nameObject : @"";
+        id teamIdObject = team[@"id"];
+        NSString *teamId = [teamIdObject isKindOfClass:[NSString class]] || [teamIdObject isKindOfClass:[NSNumber class]]
+            ? [teamIdObject description] : @"";
         id scoreObject = competitor[@"score"];
         NSString *score = @"0";
         if ([scoreObject isKindOfClass:[NSDictionary class]]) {
-            score = [scoreObject[@"displayValue"] description] ?: [scoreObject[@"value"] description] ?: @"0";
-        } else if (scoreObject) {
+            id display = scoreObject[@"displayValue"] ?: scoreObject[@"value"];
+            score = [display isKindOfClass:[NSString class]] || [display isKindOfClass:[NSNumber class]]
+                ? [display description] : @"0";
+        } else if ([scoreObject isKindOfClass:[NSString class]] || [scoreObject isKindOfClass:[NSNumber class]]) {
             score = [scoreObject description];
         }
         if ([side isEqualToString:@"home"]) {
