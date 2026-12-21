@@ -1,0 +1,8 @@
+# watr3po project memory
+
+- Repo is `ryutadpole1/watr3po`; Cydia source `https://ryutadpole1.github.io/watr3po/`; source label `watr3po`.
+- Package IDs stay `com.wat3ruse.*` for update continuity.
+- FutiOS is an iOS 6 ESPN client; watcord3r is the iOS 6 screen recorder.
+- See `.openhands/memory/2026-12-21.md` for release history and build details.
+- Linux FutiOS build: Theos toolchain clang 11 + cctools ld64-609; `TARGET=iphone:clang:9.3:6.0`; `ld64.lld` cannot link armv7; iOS 9.3 SDK is `.tbd`-only and needs symlink stubs for re-exported dylibs.
+- Release flow: build deb in `futios/packages`, copy to `debs/`, regenerate `Packages` with `dpkg-scanpackages -m debs /dev/null`, gzip/bzip2, update `Release`, push main.
