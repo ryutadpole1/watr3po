@@ -8,7 +8,7 @@ static NSArray *FTAnchorCertificates(void) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         NSMutableArray *certs = [NSMutableArray array];
-        for (NSString *name in @[@"isrg-root-yr", @"isrg-root-x1"]) {
+        for (NSString *name in @[@"isrg-root-yr", @"isrg-root-x1", @"usertrust-rsa"]) {
             NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"cer"];
             NSData *data = path ? [NSData dataWithContentsOfFile:path] : nil;
             if (!data) {

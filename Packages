@@ -1,13 +1,13 @@
 Package: com.wat3ruse.futios
-Version: 1.2.0
+Version: 1.2.1
 Architecture: iphoneos-arm
 Maintainer: ryutadpole1
 Depends: firmware (>= 6.0)
-Filename: debs/com.wat3ruse.futios_1.2.0_iphoneos-arm.deb
-Size: 460840
-MD5sum: e5dce8729dc0325b5d4ccd7e747f0535
-SHA1: 0b4e07c8ced56f61adeca37b1e7b87c930a7d739
-SHA256: 7efb80b9d562941bddd0a95564547671cdf55f2d39980ceffd9d46ec63b33c1d
+Filename: debs/com.wat3ruse.futios_1.2.1_iphoneos-arm.deb
+Size: 462136
+MD5sum: 81cff31e01264838eb7e3f6f7c0b7112
+SHA1: 14d16562eed9bf9a01f6506bcf151104dc0c0335
+SHA256: 475776ace4f3f204bcc2e861c2400e5d3bc7c1db882d8a8575a9783980182842
 Section: Utilities
 Description: FutiOS is an ESPN football scores, tables, lineups, news, TV and club-following client for iOS 6.
 Author: ryutadpole1
