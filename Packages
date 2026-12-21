@@ -103,6 +103,21 @@ Description: watint3rest 1.0.6 logs uncaught exceptions and guards CBLActiveUser
 Author: ryutadpole1
 Name: watint3rest
 
+Package: com.wat3ruse.pinteresti6fix
+Version: 1.0.7
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Filename: debs/com.wat3ruse.pinteresti6fix_1.0.7_iphoneos-arm.deb
+Size: 8656
+MD5sum: 506eafe6e1e22c4204b6def39adf197b
+SHA1: 742ad68d38fcce66bbc700155e67c2750352a48a
+SHA256: 3fdf55cf88ae4414aa0bb7729643717564ed6c51b200340db08f7db0c4447831
+Section: Tweaks
+Description: watint3rest 1.0.7 logs uncaught exceptions and guards the CBLActiveUser response parsers that crash Pinterest 3.8.1 after login on iOS 6, including suggestedInterests and notification counts. It does not modify requests.
+Author: ryutadpole1
+Name: watint3rest
+
 Package: com.wat3ruse.screenrecorder
 Version: 1.2.0
 Architecture: iphoneos-arm

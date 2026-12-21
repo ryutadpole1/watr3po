@@ -6,7 +6,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
-- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.6 logs uncaught exceptions and guards the `CBLActiveUser suggestedInterests` crash; it does not modify requests.
+- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.7 logs uncaught exceptions and guards the `CBLActiveUser` response parsers that crash after login; it does not modify requests.
 
 ## FutiOS 1.7.0
 
@@ -14,6 +14,12 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - Removed the `FTCompat` iOS 5 runtime shims and the iOS 5 compatibility call from `main.m`.
 - Old FutiOS packages that advertised iOS 5 support were removed from the Cydia source so iOS 5 devices do not fall back to a crashing build.
 - iOS 6 keeps the bundled-root plus system-root TLS fallback.
+
+## watint3rest 1.0.7
+
+- The 1.0.6 crash log moved from `suggestedInterests` to `checkUnseenNotificationCountWithSuccess:andFailure:`. That confirms the 1.0.6 guard worked, but Pinterest has multiple response parsers that abort on the same account data.
+- 1.0.7 guards the `CBLActiveUser` array getters and notification/contact methods, plus the `CBLPinterestClient` completion paths.
+- It logs the exception name and reason before returning an empty mutable array. It still does not modify requests.
 
 ## watint3rest 1.0.6
 
