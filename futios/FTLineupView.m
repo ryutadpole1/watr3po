@@ -454,7 +454,8 @@ static UIColor *FTRatingColor(double value) {
     CGContextRef context = UIGraphicsGetCurrentContext();
     CGFloat radius = 14.0;
     CGRect circle = CGRectMake(x - radius, y - radius, radius * 2, radius * 2);
-    [self.hitTargets addObject:@{@"player": player, @"rect": [NSValue valueWithCGRect:circle]}];
+    CGRect hitTarget = CGRectMake(x - 30, y - radius - 4, 60, radius * 2 + 18);
+    [self.hitTargets addObject:@{@"player": player, @"rect": [NSValue valueWithCGRect:hitTarget]}];
 
     NSDictionary *sofaInfo = [self sofaInfoForPlayer:player];
     NSString *faceURL = [self faceURLForPlayer:player];
