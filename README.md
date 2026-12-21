@@ -5,8 +5,21 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 ## Packages
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
-- **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 5 and iOS 6.
-- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes safe Pinterest web page requests to HTTPS, sends a compatible browser User-Agent, and leaves API paths, POST bodies, OAuth and authorized requests untouched.
+- **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
+- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.6 logs uncaught exceptions and guards the `CBLActiveUser suggestedInterests` crash; it does not modify requests.
+
+## FutiOS 1.7.0
+
+- **iOS 5 support is deprecated and removed.** The package now requires iOS 6.0 or later (`firmware (>= 6.0)`, `MinimumOSVersion 6.0`) and is built with the iOS 6.0 deployment target.
+- Removed the `FTCompat` iOS 5 runtime shims and the iOS 5 compatibility call from `main.m`.
+- Old FutiOS packages that advertised iOS 5 support were removed from the Cydia source so iOS 5 devices do not fall back to a crashing build.
+- iOS 6 keeps the bundled-root plus system-root TLS fallback.
+
+## watint3rest 1.0.6
+
+- The crash log from 1.0.5 (no hooks loaded) shows the crash is inside Pinterest's `-[CBLActiveUser suggestedInterests]`, not in watint3rest.
+- 1.0.6 installs an uncaught-exception logger and catches exceptions from `suggestedInterests`, returning an empty array instead of aborting.
+- It does not modify requests. If Pinterest still crashes, the `[wat3ruse] uncaught ...` syslog line will contain the exception reason.
 
 ## watint3rest 1.0.5
 

@@ -1,6 +1,47 @@
 #import "FTHTTP.h"
+#import <Security/Security.h>
 
 static NSMutableSet *FTActiveConnections = nil;
+
+static BOOL FTIsIOS5OrEarlier(void) {
+    static BOOL isIOS5 = NO;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        isIOS5 = NSFoundationVersionNumber < 900.0;
+    });
+    return isIOS5;
+}
+
+static NSArray *FTAnchorCertificatesForHost(NSString *host) {
+    static NSArray *allAnchors = nil;
+    static NSArray *wikipediaAnchors = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSMutableArray *certs = [NSMutableArray array];
+        SecCertificateRef x1 = NULL;
+        for (NSString *name in @[@"isrg-root-yr", @"isrg-root-x1", @"isrg-root-x2", @"isrg-root-ye", @"usertrust-rsa", @"starfield-g2", @"gts-root-r4", @"globalsign-root-ca"]) {
+            NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"cer"];
+            NSData *data = path ? [NSData dataWithContentsOfFile:path] : nil;
+            if (!data) {
+                continue;
+            }
+            SecCertificateRef cert = SecCertificateCreateWithData(NULL, (__bridge CFDataRef)data);
+            if (cert) {
+                [certs addObject:(__bridge id)cert];
+                if ([name isEqualToString:@"isrg-root-x1"]) {
+                    x1 = (SecCertificateRef)CFRetain(cert);
+                }
+                CFRelease(cert);
+            }
+        }
+        allAnchors = [certs copy];
+        wikipediaAnchors = x1 ? @[(__bridge id)x1] : allAnchors;
+        if (x1) {
+            CFRelease(x1);
+        }
+    });
+    return [host hasSuffix:@"wikipedia.org"] ? wikipediaAnchors : allAnchors;
+}
 
 @interface FTHTTP ()
 @property (nonatomic, strong) NSURL *url;
@@ -46,6 +87,49 @@ static NSMutableSet *FTActiveConnections = nil;
     if (completion) {
         completion(data, error);
     }
+}
+
+- (BOOL)respondsToSelector:(SEL)aSelector {
+    if (FTIsIOS5OrEarlier() &&
+        aSelector == @selector(connection:willSendRequestForAuthenticationChallenge:)) {
+        return NO;
+    }
+    return [super respondsToSelector:aSelector];
+}
+
+- (void)connection:(NSURLConnection *)connection willSendRequestForAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
+    if ([challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust]) {
+        SecTrustRef trust = challenge.protectionSpace.serverTrust;
+        NSString *host = challenge.protectionSpace.host ?: @"";
+        SecTrustResultType result = kSecTrustResultInvalid;
+        OSStatus status = errSecParam;
+
+        if (FTIsIOS5OrEarlier()) {
+            // NSURLConnection should use its default trust handling on iOS 5
+            // because respondsToSelector: hides this delegate method there.
+            [challenge.sender cancelAuthenticationChallenge:challenge];
+            return;
+        }
+
+        NSArray *anchors = FTAnchorCertificatesForHost(host);
+        if (trust && anchors.count > 0) {
+            SecTrustSetAnchorCertificates(trust, (__bridge CFArrayRef)anchors);
+            SecTrustSetAnchorCertificatesOnly(trust, false);
+            status = SecTrustEvaluate(trust, &result);
+            NSLog(@"[FutiOS] TLS %@ anchors=%lu status=%d result=%d", host, (unsigned long)anchors.count, (int)status, (int)result);
+            if (status == errSecSuccess &&
+                (result == kSecTrustResultProceed || result == kSecTrustResultUnspecified)) {
+                NSURLCredential *credential = [NSURLCredential credentialForTrust:trust];
+                if (credential) {
+                    [challenge.sender useCredential:credential forAuthenticationChallenge:challenge];
+                    return;
+                }
+            }
+        }
+        [challenge.sender cancelAuthenticationChallenge:challenge];
+        return;
+    }
+    [challenge.sender performDefaultHandlingForAuthenticationChallenge:challenge];
 }
 
 - (void)connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
