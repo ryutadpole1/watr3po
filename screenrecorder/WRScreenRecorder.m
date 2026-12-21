@@ -351,8 +351,6 @@ static BOOL WRLoadPrivateSymbols(void) {
 
                 CFTimeInterval now = CACurrentMediaTime();
 
-                WRCARenderServerRenderDisplay(0, CFSTR("LCD"), _surface, 0, 0);
-
                 CVPixelBufferRef pixelBuffer = NULL;
                 CVReturn result = CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault,
                                                                     _adaptor.pixelBufferPool,
@@ -367,6 +365,7 @@ static BOOL WRLoadPrivateSymbols(void) {
                     usleep(2000);
                     continue;
                 }
+                WRCARenderServerRenderDisplay(0, CFSTR("LCD"), _surface, 0, 0);
                 [self _copySurfaceToPixelBuffer:pixelBuffer];
                 WRIOSurfaceUnlock(_surface, 0, NULL);
 
