@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import math
 import os
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 SIZE = 1024
 img = Image.new("RGB", (SIZE, SIZE))
@@ -63,4 +63,15 @@ sizes = {
 
 for name, size in sizes.items():
     img.resize((size, size), Image.LANCZOS).save(name, format="PNG", optimize=True)
+    print(name, size)
+
+launches = {
+    "Default.png": (320, 480),
+    "Default@2x.png": (640, 960),
+    "Default-568h@2x.png": (640, 1136),
+    "Default-Portrait.png": (768, 1024),
+    "Default-Portrait@2x.png": (1536, 2048),
+}
+for name, size in launches.items():
+    ImageOps.fit(img, size, method=Image.LANCZOS).save(name, format="PNG", optimize=True)
     print(name, size)
