@@ -70,7 +70,7 @@ make package FINALPACKAGE=1
 
 ### Linux
 
-`ld64.lld` cannot link armv7 Mach-O, so use the cctools `ld64` that ships with the Theos Linux toolchain. The build targets iOS 6.0 with the iOS 9.3 SDK (the last Theos SDK that still has armv7 slices):
+`ld64.lld` cannot link armv7 Mach-O, so use the cctools `ld64` that ships with the Theos Linux toolchain. The build targets iOS 6.0 with the iOS 9.3 SDK (an SDK that still has armv7 slices):
 
 ```
 # Theos toolchain provides clang and cctools ld64-609.
