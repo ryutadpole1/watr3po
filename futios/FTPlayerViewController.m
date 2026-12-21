@@ -230,18 +230,19 @@ typedef enum {
         [self.refreshControl endRefreshing];
         [self parse];
         [self.tableView reloadData];
+        if (!self.profile && !self.overview && !self.bio && !self.gamelog) {
+            [self showMessage:@"Could not load this player's profile. Pull down to try again."];
+        }
     });
 }
 
 - (void)showMessage:(NSString *)text {
-    UILabel *label = [[UILabel alloc] initWithFrame:self.tableView.bounds];
-    label.backgroundColor = [FTTheme background];
-    label.textColor = [FTTheme muted];
-    label.font = [FTTheme font:14];
-    label.textAlignment = NSTextAlignmentCenter;
-    label.numberOfLines = 0;
-    label.text = text;
-    self.tableView.backgroundView = label;
+    UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"FutiOS"
+                                                    message:text
+                                                   delegate:nil
+                                          cancelButtonTitle:@"OK"
+                                          otherButtonTitles:nil];
+    [alert show];
 }
 
 - (NSString *)displayValueForStat:(NSDictionary *)stat {
