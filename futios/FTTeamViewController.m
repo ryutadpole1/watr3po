@@ -2,6 +2,7 @@
 #import "FTClient.h"
 #import "FTTheme.h"
 #import "FTCells.h"
+#import "FTMatch.h"
 #import "FTMatchViewController.h"
 
 @interface FTTeamViewController ()
@@ -54,6 +55,14 @@
     self.loadingOlder = NO;
 }
 
+- (NSString *)scheduleSlug {
+    NSString *slug = self.club[@"slug"];
+    if ([self.club[@"isNation"] boolValue] || [FTMatch isNationSlug:slug]) {
+        return @"all";
+    }
+    return slug.length ? slug : @"all";
+}
+
 - (void)load {
     if (self.loading || self.loadingOlder) {
         [self.refreshControl endRefreshing];
@@ -64,7 +73,7 @@
     [self.tableView reloadData];
 
     [[FTClient sharedClient] fetchTeamScheduleForTeam:self.club[@"id"]
-                                              league:self.club[@"slug"]
+                                              league:[self scheduleSlug]
                                           completion:^(id json, NSError *error) {
         self.loading = NO;
         [self.refreshControl endRefreshing];
@@ -155,7 +164,7 @@
     [self.tableView reloadData];
     NSInteger season = self.nextSeasonYear;
     [[FTClient sharedClient] fetchTeamScheduleForTeam:self.club[@"id"]
-                                              league:self.club[@"slug"]
+                                              league:[self scheduleSlug]
                                               season:season
                                           completion:^(id json, NSError *error) {
         self.loadingOlder = NO;

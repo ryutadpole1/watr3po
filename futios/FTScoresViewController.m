@@ -3,6 +3,7 @@
 #import "FTTheme.h"
 #import "FTCells.h"
 #import "FTMatchViewController.h"
+#import "FTFollowStore.h"
 
 @interface FTScoresViewController ()
 @property (nonatomic, strong) NSArray *sections;
@@ -219,28 +220,57 @@
         events = @[];
     }
 
+    NSMutableSet *followedIds = [NSMutableSet set];
+    for (NSDictionary *club in [FTFollowStore clubs]) {
+        id clubId = club[@"id"];
+        if ([clubId isKindOfClass:[NSString class]] && [clubId length] > 0) {
+            [followedIds addObject:clubId];
+        }
+    }
+
+    NSMutableArray *followingMatches = [NSMutableArray array];
+    NSMutableArray *nationMatches = [NSMutableArray array];
     NSMutableDictionary *byLeague = [NSMutableDictionary dictionary];
     for (NSDictionary *event in events) {
         if (![event isKindOfClass:[NSDictionary class]]) {
             continue;
         }
         FTMatch *match = [FTMatch matchFromEvent:event];
-        NSMutableArray *matches = byLeague[match.league];
-        if (!matches) {
-            matches = [NSMutableArray array];
-            byLeague[match.league] = matches;
+        BOOL followed = (match.homeId.length && [followedIds containsObject:match.homeId]) ||
+                        (match.awayId.length && [followedIds containsObject:match.awayId]);
+        if (followed) {
+            [followingMatches addObject:match];
+        } else if (match.nationMatch) {
+            [nationMatches addObject:match];
+        } else {
+            NSMutableArray *matches = byLeague[match.league];
+            if (!matches) {
+                matches = [NSMutableArray array];
+                byLeague[match.league] = matches;
+            }
+            [matches addObject:match];
         }
-        [matches addObject:match];
     }
 
+    NSComparator kickoffSort = ^NSComparisonResult(FTMatch *a, FTMatch *b) {
+        if (!a.kickoff) return NSOrderedDescending;
+        if (!b.kickoff) return NSOrderedAscending;
+        return [a.kickoff compare:b.kickoff];
+    };
+
     NSMutableArray *sections = [NSMutableArray array];
+    if (followingMatches.count > 0) {
+        [sections addObject:@{@"league": @"FOLLOWING",
+                              @"matches": [followingMatches sortedArrayUsingComparator:kickoffSort]}];
+    }
+    if (nationMatches.count > 0) {
+        [sections addObject:@{@"league": @"NATIONS",
+                              @"matches": [nationMatches sortedArrayUsingComparator:kickoffSort]}];
+    }
+
     NSArray *leagueNames = [[byLeague allKeys] sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
     for (NSString *league in leagueNames) {
-        NSArray *matches = [byLeague[league] sortedArrayUsingComparator:^NSComparisonResult(FTMatch *a, FTMatch *b) {
-            if (!a.kickoff) return NSOrderedDescending;
-            if (!b.kickoff) return NSOrderedAscending;
-            return [a.kickoff compare:b.kickoff];
-        }];
+        NSArray *matches = [byLeague[league] sortedArrayUsingComparator:kickoffSort];
         [sections addObject:@{@"league": league, @"matches": matches}];
     }
     self.sections = sections;

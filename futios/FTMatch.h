@@ -18,9 +18,12 @@
 @property (nonatomic, copy) NSString *dateText;
 @property (nonatomic, strong) NSDate *kickoff;
 @property (nonatomic, assign) BOOL live;
+@property (nonatomic, assign) BOOL nationMatch;
 
 + (instancetype)matchFromEvent:(NSDictionary *)event;
 + (NSString *)logoURLForTeam:(NSDictionary *)team;
++ (BOOL)isNationSlug:(NSString *)slug;
++ (BOOL)isNationTeam:(NSDictionary *)team;
 + (NSString *)normalizedName:(NSString *)name;
 + (BOOL)name:(NSString *)a matchesName:(NSString *)b;
 - (NSString *)displayStatus;

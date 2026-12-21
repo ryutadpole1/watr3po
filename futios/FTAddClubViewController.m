@@ -1,11 +1,13 @@
 #import "FTAddClubViewController.h"
 #import "FTClient.h"
 #import "FTFollowStore.h"
+#import "FTMatch.h"
 #import "FTTheme.h"
 
 @interface FTAddClubViewController ()
 @property (nonatomic, strong) UISearchBar *searchBar;
-@property (nonatomic, strong) NSArray *results;
+@property (nonatomic, strong) NSArray *nations;
+@property (nonatomic, strong) NSArray *clubs;
 @property (nonatomic, assign) BOOL hasSearched;
 @end
 
@@ -13,7 +15,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Follow a club";
+    self.title = @"Follow a club or nation";
     [FTTheme styleTableView:self.tableView];
     self.tableView.rowHeight = 50;
 
@@ -23,7 +25,7 @@
                                                                            action:@selector(cancel)];
 
     self.searchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 44)];
-    self.searchBar.placeholder = @"Search clubs (e.g. Arsenal)";
+    self.searchBar.placeholder = @"Search clubs or nations (e.g. Arsenal, Brazil)";
     self.searchBar.delegate = self;
     self.searchBar.autocorrectionType = UITextAutocorrectionTypeNo;
     self.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
@@ -38,6 +40,27 @@
 - (void)cancel {
     [self.searchBar resignFirstResponder];
     [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (BOOL)isNationSearchItem:(NSDictionary *)item {
+    NSString *slug = item[@"defaultLeagueSlug"] ?: item[@"league"];
+    if ([FTMatch isNationSlug:slug]) {
+        return YES;
+    }
+    id logosObject = item[@"logos"];
+    if ([logosObject isKindOfClass:[NSArray class]]) {
+        for (NSDictionary *logo in logosObject) {
+            if (![logo isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
+            id hrefObject = logo[@"href"];
+            if ([hrefObject isKindOfClass:[NSString class]] &&
+                [hrefObject rangeOfString:@"/countries/"].location != NSNotFound) {
+                return YES;
+            }
+        }
+    }
+    return NO;
 }
 
 - (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar {
@@ -58,7 +81,8 @@
             return;
         }
 
-        NSMutableArray *teams = [NSMutableArray array];
+        NSMutableArray *nations = [NSMutableArray array];
+        NSMutableArray *clubs = [NSMutableArray array];
         NSMutableSet *seen = [NSMutableSet set];
         for (NSDictionary *item in json[@"items"] ?: @[]) {
             if (![item isKindOfClass:[NSDictionary class]]) {
@@ -79,23 +103,28 @@
                 continue;
             }
             [seen addObject:teamId];
-            [teams addObject:@{@"id": teamId, @"name": name, @"slug": slug}];
+            BOOL nation = [self isNationSearchItem:item];
+            NSDictionary *entry = @{@"id": teamId, @"name": name, @"slug": slug, @"isNation": @(nation)};
+            [(nation ? nations : clubs) addObject:entry];
         }
 
-        [teams sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        NSComparator nameSort = ^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
             return [a[@"name"] localizedCaseInsensitiveCompare:b[@"name"]];
-        }];
-        self.results = teams;
+        };
+        [nations sortUsingComparator:nameSort];
+        [clubs sortUsingComparator:nameSort];
+        self.nations = nations;
+        self.clubs = clubs;
         self.hasSearched = YES;
         [self.tableView reloadData];
 
-        if (teams.count == 0) {
+        if (nations.count + clubs.count == 0) {
             UILabel *label = [[UILabel alloc] initWithFrame:self.tableView.bounds];
             label.backgroundColor = [FTTheme background];
             label.textColor = [FTTheme muted];
             label.font = [FTTheme font:14];
             label.textAlignment = NSTextAlignmentCenter;
-            label.text = @"No clubs found.";
+            label.text = @"No clubs or nations found.";
             self.tableView.backgroundView = label;
         } else {
             self.tableView.backgroundView = nil;
@@ -104,31 +133,44 @@
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 1;
+    return self.hasSearched ? 2 : 1;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.results.count;
+    if (!self.hasSearched) {
+        return 0;
+    }
+    return section == 0 ? self.nations.count : self.clubs.count;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    return self.hasSearched ? @"RESULTS" : @"SEARCH";
+    if (!self.hasSearched) {
+        return @"SEARCH";
+    }
+    if ([self tableView:tableView numberOfRowsInSection:section] == 0) {
+        return nil;
+    }
+    return section == 0 ? @"NATIONS" : @"CLUBS";
 }
 
 - (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
+    NSString *title = [self tableView:tableView titleForHeaderInSection:section];
+    if (!title) {
+        return nil;
+    }
     UIView *view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, tableView.bounds.size.width, 26)];
     view.backgroundColor = [FTTheme header];
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(14, 0, tableView.bounds.size.width - 28, 26)];
     label.font = [FTTheme boldFont:11];
     label.textColor = [FTTheme muted];
     label.backgroundColor = [UIColor clearColor];
-    label.text = self.hasSearched ? @"RESULTS" : @"SEARCH";
+    label.text = title;
     [view addSubview:label];
     return view;
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section {
-    return 26;
+    return [self tableView:tableView titleForHeaderInSection:section] ? 26 : 0.01;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -145,9 +187,10 @@
         selected.backgroundColor = [FTTheme header];
         cell.selectedBackgroundView = selected;
     }
-    NSDictionary *club = self.results[indexPath.row];
+    NSArray *items = indexPath.section == 0 ? self.nations : self.clubs;
+    NSDictionary *club = items[indexPath.row];
     cell.textLabel.text = club[@"name"];
-    cell.detailTextLabel.text = club[@"slug"];
+    cell.detailTextLabel.text = [club[@"isNation"] boolValue] ? @"National team" : club[@"slug"];
     cell.accessoryType = [FTFollowStore isFollowing:club[@"id"]]
         ? UITableViewCellAccessoryCheckmark
         : UITableViewCellAccessoryNone;
@@ -156,7 +199,8 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    NSDictionary *club = self.results[indexPath.row];
+    NSArray *items = indexPath.section == 0 ? self.nations : self.clubs;
+    NSDictionary *club = items[indexPath.row];
     if ([FTFollowStore isFollowing:club[@"id"]]) {
         [FTFollowStore unfollow:club[@"id"]];
     } else {

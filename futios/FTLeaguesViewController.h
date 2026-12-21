@@ -2,4 +2,6 @@
 
 @interface FTLeaguesViewController : UITableViewController
 + (NSArray *)leagues;
++ (NSArray *)nations;
++ (NSArray *)allLeagues;
 @end

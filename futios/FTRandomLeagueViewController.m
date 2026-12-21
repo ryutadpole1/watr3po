@@ -8,32 +8,49 @@
 @interface FTRandomLeagueViewController ()
 @property (nonatomic, strong) NSDictionary *league;
 @property (nonatomic, strong) NSDate *matchDate;
+@property (nonatomic, assign) BOOL fixedLeague;
 @property (nonatomic, strong) NSArray *matches;
 @property (nonatomic, assign) BOOL loading;
 @end
 
 @implementation FTRandomLeagueViewController
 
+- (id)initWithLeague:(NSDictionary *)league {
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        _league = league;
+        _matchDate = [NSDate date];
+        _fixedLeague = YES;
+    }
+    return self;
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Discover";
+    self.title = self.fixedLeague ? (self.league[@"name"] ?: @"Matches") : @"Discover";
     [FTTheme styleTableView:self.tableView];
     self.tableView.rowHeight = 62;
-
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Shuffle"
-                                                                              style:UIBarButtonItemStyleBordered
-                                                                             target:self
-                                                                             action:@selector(shuffle)];
 
     self.refreshControl = [[UIRefreshControl alloc] init];
     self.refreshControl.tintColor = [UIColor whiteColor];
     [self.refreshControl addTarget:self action:@selector(load) forControlEvents:UIControlEventValueChanged];
 
-    [self shuffle];
+    if (self.fixedLeague) {
+        [self load];
+    } else {
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Shuffle"
+                                                                                  style:UIBarButtonItemStyleBordered
+                                                                                 target:self
+                                                                                 action:@selector(shuffle)];
+        [self shuffle];
+    }
 }
 
 - (void)shuffle {
-    NSArray *leagues = [FTLeaguesViewController leagues];
+    if (self.fixedLeague) {
+        return;
+    }
+    NSArray *leagues = [FTLeaguesViewController allLeagues];
     self.league = leagues[arc4random_uniform((uint32_t)leagues.count)];
     NSInteger offset = (NSInteger)arc4random_uniform(7) - 3;
     self.matchDate = [NSDate dateWithTimeIntervalSinceNow:offset * 86400.0];
@@ -90,7 +107,7 @@
         label.textColor = [FTTheme muted];
         label.font = [FTTheme font:14];
         label.textAlignment = NSTextAlignmentCenter;
-        label.text = @"No matches — tap Shuffle.";
+        label.text = self.fixedLeague ? @"No matches for this date." : @"No matches — tap Shuffle.";
         self.tableView.backgroundView = label;
     } else {
         self.tableView.backgroundView = nil;

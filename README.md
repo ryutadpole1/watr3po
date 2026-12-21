@@ -8,8 +8,11 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN football scores, league tables, FotMob-style lineups, player profiles with SofaScore photos, goal events, news, TV listings and club following for iOS 6.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
 
-## FutiOS 1.5.4
+## FutiOS 1.5.5
 
+- Follow national teams as well as clubs from the + button. Search results are split into Nations and Clubs, and a followed nation shows every international match, not just one tournament.
+- Scores now pins followed teams' matches first, then all national-team matches, followed by the normal league sections.
+- Added a Nations list under Follow > Discover and a Nations section in Tables, covering the Nations League, World Cup, European Championship, Copa América, Gold Cup, qualifiers, women's competitions and international friendlies.
 - Match lineups now load for clubs outside the main mapped leagues. Unmapped ESPN events fall back to the `all` summary endpoint.
 - Restores the iOS 6.1 SDK and cctools linker used by 1.5.1. This fixes the launch crash in 1.5.2.
 - Match pages show the home club crest on the left and the away club crest on the right, with both club names underneath.

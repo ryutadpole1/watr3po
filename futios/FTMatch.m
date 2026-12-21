@@ -18,10 +18,67 @@
             @"725": @{@"name": @"Eredivisie", @"slug": @"ned.1"},
             @"715": @{@"name": @"Primeira Liga", @"slug": @"por.1"},
             @"3946": @{@"name": @"Super Lig", @"slug": @"tur.1"},
-            @"630": @{@"name": @"Brasileirao", @"slug": @"bra.1"}
+            @"630": @{@"name": @"Brasileirao", @"slug": @"bra.1"},
+            @"606": @{@"name": @"World Cup", @"slug": @"fifa.world", @"nation": @YES},
+            @"2395": @{@"name": @"Nations League", @"slug": @"uefa.nations", @"nation": @YES},
+            @"781": @{@"name": @"European Championship", @"slug": @"uefa.euro", @"nation": @YES},
+            @"780": @{@"name": @"Copa América", @"slug": @"conmebol.america", @"nation": @YES},
+            @"4004": @{@"name": @"Gold Cup", @"slug": @"concacaf.gold", @"nation": @YES},
+            @"3922": @{@"name": @"International Friendly", @"slug": @"fifa.friendly", @"nation": @YES},
+            @"3947": @{@"name": @"Euro Qualifying", @"slug": @"uefa.euroq", @"nation": @YES},
+            @"786": @{@"name": @"WC Qualifying - UEFA", @"slug": @"fifa.worldq.uefa", @"nation": @YES},
+            @"795": @{@"name": @"Women's World Cup", @"slug": @"fifa.wwc", @"nation": @YES},
+            @"23088": @{@"name": @"Women's Nations League", @"slug": @"uefa.w.nations", @"nation": @YES},
+            @"20219": @{@"name": @"AFC Asian Cup", @"slug": @"afc.asian.cup", @"nation": @YES},
+            @"19267": @{@"name": @"Concacaf Nations League", @"slug": @"concacaf.nations.league", @"nation": @YES},
+            @"4006": @{@"name": @"Confederations Cup", @"slug": @"fifa.confederations", @"nation": @YES},
+            @"787": @{@"name": @"WC Qualifying - CONMEBOL", @"slug": @"fifa.worldq.conmebol", @"nation": @YES},
+            @"788": @{@"name": @"WC Qualifying - Concacaf", @"slug": @"fifa.worldq.concacaf", @"nation": @YES},
+            @"789": @{@"name": @"WC Qualifying - AFC", @"slug": @"fifa.worldq.afc", @"nation": @YES},
+            @"790": @{@"name": @"WC Qualifying - CAF", @"slug": @"fifa.worldq.caf", @"nation": @YES}
         };
     });
     return map;
+}
+
++ (BOOL)isNationSlug:(NSString *)slug {
+    if (![slug isKindOfClass:[NSString class]] || slug.length == 0) {
+        return NO;
+    }
+    static NSSet *slugs = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        slugs = [NSSet setWithObjects:
+            @"fifa.world", @"fifa.worldq.uefa", @"fifa.worldq.conmebol", @"fifa.worldq.concacaf",
+            @"fifa.worldq.afc", @"fifa.worldq.caf", @"fifa.friendly", @"fifa.wwc", @"fifa.wworldq.uefa",
+            @"fifa.confederations", @"fifa.world.u17", @"fifa.wworld.u17", @"fifa.world.u20",
+            @"fifa.wworld.u20", @"fifa.olympics",
+            @"uefa.nations", @"uefa.euro", @"uefa.euroq", @"uefa.euro_u21_qual", @"uefa.euro.u19",
+            @"uefa.w.nations", @"uefa.w.euro",
+            @"conmebol.america", @"concacaf.gold", @"concacaf.nations.league", @"afc.asian.cup",
+            nil];
+    });
+    return [slugs containsObject:slug];
+}
+
++ (BOOL)isNationTeam:(NSDictionary *)team {
+    if (![team isKindOfClass:[NSDictionary class]]) {
+        return NO;
+    }
+    id logosObject = team[@"logos"];
+    if ([logosObject isKindOfClass:[NSArray class]]) {
+        for (NSDictionary *logo in logosObject) {
+            if (![logo isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
+            id hrefObject = logo[@"href"];
+            if ([hrefObject isKindOfClass:[NSString class]] &&
+                [hrefObject rangeOfString:@"/countries/"].location != NSNotFound) {
+                return YES;
+            }
+        }
+    }
+    return NO;
 }
 
 + (NSDictionary *)leagueInfoForEvent:(NSDictionary *)event {
@@ -30,22 +87,23 @@
         NSString *name = leagueObject[@"name"];
         NSString *slug = leagueObject[@"slug"];
         if ([name isKindOfClass:[NSString class]] && name.length) {
-            return @{@"name": name, @"slug": [slug isKindOfClass:[NSString class]] ? slug : @""};
+            NSString *safeSlug = [slug isKindOfClass:[NSString class]] ? slug : @"";
+            return @{@"name": name, @"slug": safeSlug, @"nation": @([self isNationSlug:safeSlug])};
         }
     }
     NSString *uid = event[@"uid"];
     if (![uid isKindOfClass:[NSString class]]) {
-        return @{@"name": @"Other Soccer", @"slug": @""};
+        return @{@"name": @"Other Soccer", @"slug": @"", @"nation": @NO};
     }
     NSRange range = [uid rangeOfString:@"~l:"];
     if (range.location == NSNotFound) {
-        return @{@"name": @"Other Soccer", @"slug": @""};
+        return @{@"name": @"Other Soccer", @"slug": @"", @"nation": @NO};
     }
     NSString *rest = [uid substringFromIndex:NSMaxRange(range)];
     NSArray *parts = [rest componentsSeparatedByString:@"~"];
     NSString *leagueId = parts.count ? parts[0] : @"";
     NSDictionary *info = [self leagueMap][leagueId];
-    return info ?: @{@"name": @"Other Soccer", @"slug": @""};
+    return info ?: @{@"name": @"Other Soccer", @"slug": @"", @"nation": @NO};
 }
 
 + (NSString *)logoURLForTeam:(NSDictionary *)team {
@@ -143,6 +201,7 @@
     NSDictionary *leagueInfo = [self leagueInfoForEvent:event];
     match.league = leagueInfo[@"name"];
     match.leagueSlug = leagueInfo[@"slug"];
+    match.nationMatch = [leagueInfo[@"nation"] boolValue];
 
     id competitionsObject = event[@"competitions"];
     NSArray *competitions = [competitionsObject isKindOfClass:[NSArray class]] ? competitionsObject : @[];
@@ -170,6 +229,8 @@
 
     id competitorsObject = competition[@"competitors"];
     NSArray *competitors = [competitorsObject isKindOfClass:[NSArray class]] ? competitorsObject : @[];
+    BOOL homeNation = NO;
+    BOOL awayNation = NO;
     for (NSDictionary *competitor in competitors) {
         if (![competitor isKindOfClass:[NSDictionary class]]) {
             continue;
@@ -198,12 +259,17 @@
             match.homeId = teamId;
             match.homeScore = score;
             match.homeLogo = logo;
+            homeNation = [self isNationTeam:team];
         } else if ([side isEqualToString:@"away"]) {
             match.away = name;
             match.awayId = teamId;
             match.awayScore = score;
             match.awayLogo = logo;
+            awayNation = [self isNationTeam:team];
         }
+    }
+    if (homeNation && awayNation) {
+        match.nationMatch = YES;
     }
 
     match.kickoff = [self dateFromString:event[@"date"]];
