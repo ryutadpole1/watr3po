@@ -1,0 +1,9 @@
+Package: com.wat3ruse.screenrecorder
+Name: wat3ruse Screen Recorder
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Record the iOS 6 screen to an MP4 video. Tap the floating REC button to start, then tap the status bar to stop. Videos are saved to the Camera Roll.
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Section: Tweaks
+Maintainer: ryutadpole1
+Author: ryutadpole1

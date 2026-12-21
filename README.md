@@ -1,29 +1,58 @@
-# wat3ruse — Cydia Repo & Pinterest iOS 6 Fix Tweak
+# wat3ruse — Cydia Repo
 
 Repo URL: `https://ryutadpole1.github.io/wat3ruse/`
 
+## Packages
+
+- **wat3ruse Screen Recorder** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5).
+- **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — Pinterest client fix for iOS 8.
+
 ## Structure
 
+- `screenrecorder/` — Theos source for the iOS 6 screen recorder (`Tweak.x`, `WRScreenRecorder.m`, `WROverlay.m`, `Makefile`, `control`, `WRScreenRecorder.plist`)
 - `tweak/` — Theos tweak source (`Tweak.x`, `Makefile`, `control`, `wat3ruse.plist`)
 - `debs/` — `.deb` packages go here (Cydia installs from this directory)
-- `Packages` / `Packages.bz2` — Cydia index generated with `dpkg-scanpackages`
-- `Release` — signed/unsigned release metadata
+- `Packages` / `Packages.bz2` / `Packages.gz` — Cydia index generated with `dpkg-scanpackages`
+- `Release` — release metadata
 
-## How to add the repo in Cydia/Sileo
+## Add the repo in Cydia/Sileo
 
 1. Sources → Edit → Add → `https://ryutadpole1.github.io/wat3ruse/`
-2. Install **wat3ruse - Pinterest iOS 6 Fix**
+2. Install **wat3ruse Screen Recorder** or **wat3ruse - Pinterest iOS 6 Fix**
 
-## Building the tweak
+## Screen recorder usage
 
-Requires macOS + Xcode + Theos (or theos on Linux):
+- A floating red **REC** button appears at the top-right of SpringBoard. Drag it anywhere.
+- Tap **REC** to start. Recording begins after a one-second countdown so the toast is not captured.
+- Tap the **status bar** to stop. The video is saved to the Camera Roll (`.mp4`, H.264).
+- If SpringBoard cannot write to the Camera Roll, the file is kept in `/var/mobile/Media/DCIM/100APPLE`, `/var/mobile/Library/WRScreenRecorder`, or `/tmp/WRScreenRecorder` (the toast shows the directory).
+
+The recorder renders the display through `CARenderServerRenderDisplay` into an IOSurface and encodes with `AVAssetWriter`. No private headers are required.
+
+## Building
+
+### macOS
+
+Requires Xcode, Theos, and an SDK that still ships armv7 slices:
 
 ```
-cd tweak
-make package
+cd screenrecorder
+make package FINALPACKAGE=1
 ```
+
+### Linux
+
+`ld64.lld` cannot link armv7 Mach-O (it emits `VANILLA relocation` errors), so use a cctools-port `ld64` and the iOS 6.1 SDK:
+
+```
+# cctools-port ld64 at /opt/cctools/bin/x86_64-apple-darwin11-ld
+# iOS 6.1 SDK at $THEOS/sdks/iPhoneOS6.1.sdk
+cd screenrecorder
+make package FINALPACKAGE=1
+```
+
+The Makefile selects the 6.1 SDK and the cctools linker on Linux automatically. ld64 242 cannot read `.tbd` stubs, so `$THEOS/vendor/lib/CydiaSubstrate.framework/CydiaSubstrate` must be a real (stub) dylib; a thin unsigned dylib is not enough, and the final fat binary must be signed once with `ldid -S`.
 
 ## ⚠️ Token safety
-
 
 GitHub token was used for initial setup. It has been removed from this repo.
