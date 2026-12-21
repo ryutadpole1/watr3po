@@ -87,10 +87,11 @@ static NSArray *FTAnchorCertificatesForHost(NSString *host) {
         NSArray *anchors = FTAnchorCertificatesForHost(host);
         if (trust && anchors.count > 0) {
             SecTrustSetAnchorCertificates(trust, (__bridge CFArrayRef)anchors);
-            SecTrustSetAnchorCertificatesOnly(trust, true);
+            SecTrustSetAnchorCertificatesOnly(trust, false);
 
             SecTrustResultType result = kSecTrustResultInvalid;
             OSStatus status = SecTrustEvaluate(trust, &result);
+            NSLog(@"[FutiOS] TLS %@ anchors=%lu status=%d result=%d", host, (unsigned long)anchors.count, (int)status, (int)result);
             if (status == errSecSuccess &&
                 (result == kSecTrustResultProceed || result == kSecTrustResultUnspecified)) {
                 [challenge.sender useCredential:[NSURLCredential credentialForTrust:trust]
@@ -98,11 +99,9 @@ static NSArray *FTAnchorCertificatesForHost(NSString *host) {
                 return;
             }
         }
-        if ([host hasSuffix:@"wikipedia.org"]) {
-            [challenge.sender performDefaultHandlingForAuthenticationChallenge:challenge];
-            return;
-        }
-        [challenge.sender cancelAuthenticationChallenge:challenge];
+        // Let iOS validate with its system trust store when the bundled roots do not match.
+        // This also honors user-installed root profiles on old iOS versions.
+        [challenge.sender performDefaultHandlingForAuthenticationChallenge:challenge];
         return;
     }
     [challenge.sender performDefaultHandlingForAuthenticationChallenge:challenge];
