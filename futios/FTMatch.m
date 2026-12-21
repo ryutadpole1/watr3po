@@ -48,6 +48,26 @@
     return info ?: @{@"name": @"Other Soccer", @"slug": @""};
 }
 
++ (NSString *)logoURLForTeam:(NSDictionary *)team {
+    if (![team isKindOfClass:[NSDictionary class]]) {
+        return @"";
+    }
+    id logos = team[@"logos"];
+    if ([logos isKindOfClass:[NSArray class]]) {
+        for (NSDictionary *logo in logos) {
+            if (![logo isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
+            NSString *href = logo[@"href"];
+            if ([href isKindOfClass:[NSString class]] && href.length) {
+                return href;
+            }
+        }
+    }
+    id logo = team[@"logo"];
+    return [logo isKindOfClass:[NSString class]] ? logo : @"";
+}
+
 + (NSString *)normalizedName:(NSString *)name {
     if (![name isKindOfClass:[NSString class]]) {
         return @"";
@@ -172,14 +192,17 @@
         } else if ([scoreObject isKindOfClass:[NSString class]] || [scoreObject isKindOfClass:[NSNumber class]]) {
             score = [scoreObject description];
         }
+        NSString *logo = [self logoURLForTeam:team];
         if ([side isEqualToString:@"home"]) {
             match.home = name;
             match.homeId = teamId;
             match.homeScore = score;
+            match.homeLogo = logo;
         } else if ([side isEqualToString:@"away"]) {
             match.away = name;
             match.awayId = teamId;
             match.awayScore = score;
+            match.awayLogo = logo;
         }
     }
 

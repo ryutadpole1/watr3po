@@ -5,6 +5,7 @@
 #import "FTFollowStore.h"
 #import "FTLineupView.h"
 #import "FTPlayerViewController.h"
+#import "FTImageLoader.h"
 
 @interface FTMatchViewController ()
 @property (nonatomic, strong) FTMatch *match;
@@ -13,6 +14,12 @@
 @property (nonatomic, strong) UILabel *awayLabel;
 @property (nonatomic, strong) UILabel *scoreLabel;
 @property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UIImageView *homeLogoView;
+@property (nonatomic, strong) UIImageView *awayLogoView;
+@property (nonatomic, strong) UILabel *homeScorersLabel;
+@property (nonatomic, strong) UILabel *awayScorersLabel;
+@property (nonatomic, strong) NSArray *homeScorers;
+@property (nonatomic, strong) NSArray *awayScorers;
 @property (nonatomic, strong) NSArray *events;
 @property (nonatomic, strong) NSArray *lineups;
 @property (nonatomic, assign) NSInteger selectedLineup;
@@ -52,38 +59,67 @@
     self.headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 132)];
     self.headerView.backgroundColor = [FTTheme cell];
 
-    self.homeLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 26, width - 128, 26)];
-    self.homeLabel.font = [FTTheme boldFont:19];
+    self.homeLogoView = [[UIImageView alloc] initWithFrame:CGRectZero];
+    self.homeLogoView.contentMode = UIViewContentModeScaleAspectFit;
+    self.homeLogoView.backgroundColor = [UIColor clearColor];
+    self.awayLogoView = [[UIImageView alloc] initWithFrame:CGRectZero];
+    self.awayLogoView.contentMode = UIViewContentModeScaleAspectFit;
+    self.awayLogoView.backgroundColor = [UIColor clearColor];
+
+    self.homeLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    self.homeLabel.font = [FTTheme boldFont:13];
     self.homeLabel.textColor = [FTTheme text];
     self.homeLabel.backgroundColor = [UIColor clearColor];
+    self.homeLabel.textAlignment = NSTextAlignmentCenter;
+    self.homeLabel.numberOfLines = 2;
     self.homeLabel.adjustsFontSizeToFitWidth = YES;
     self.homeLabel.minimumScaleFactor = 0.7;
 
-    self.awayLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 60, width - 128, 26)];
-    self.awayLabel.font = [FTTheme font:19];
+    self.awayLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    self.awayLabel.font = [FTTheme boldFont:13];
     self.awayLabel.textColor = [FTTheme text];
     self.awayLabel.backgroundColor = [UIColor clearColor];
+    self.awayLabel.textAlignment = NSTextAlignmentCenter;
+    self.awayLabel.numberOfLines = 2;
     self.awayLabel.adjustsFontSizeToFitWidth = YES;
     self.awayLabel.minimumScaleFactor = 0.7;
 
-    self.scoreLabel = [[UILabel alloc] initWithFrame:CGRectMake(width - 112, 20, 96, 48)];
+    self.scoreLabel = [[UILabel alloc] initWithFrame:CGRectZero];
     self.scoreLabel.font = [FTTheme boldFont:30];
     self.scoreLabel.textColor = [FTTheme text];
     self.scoreLabel.backgroundColor = [UIColor clearColor];
-    self.scoreLabel.textAlignment = NSTextAlignmentRight;
+    self.scoreLabel.textAlignment = NSTextAlignmentCenter;
     self.scoreLabel.adjustsFontSizeToFitWidth = YES;
     self.scoreLabel.minimumScaleFactor = 0.6;
 
-    self.statusLabel = [[UILabel alloc] initWithFrame:CGRectMake(width - 112, 76, 96, 18)];
-    self.statusLabel.font = [FTTheme font:12];
+    self.statusLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    self.statusLabel.font = [FTTheme font:11];
     self.statusLabel.textColor = [FTTheme muted];
     self.statusLabel.backgroundColor = [UIColor clearColor];
-    self.statusLabel.textAlignment = NSTextAlignmentRight;
+    self.statusLabel.textAlignment = NSTextAlignmentCenter;
 
+    self.homeScorersLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    self.homeScorersLabel.font = [FTTheme font:11];
+    self.homeScorersLabel.textColor = [FTTheme muted];
+    self.homeScorersLabel.backgroundColor = [UIColor clearColor];
+    self.homeScorersLabel.textAlignment = NSTextAlignmentCenter;
+    self.homeScorersLabel.numberOfLines = 0;
+
+    self.awayScorersLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    self.awayScorersLabel.font = [FTTheme font:11];
+    self.awayScorersLabel.textColor = [FTTheme muted];
+    self.awayScorersLabel.backgroundColor = [UIColor clearColor];
+    self.awayScorersLabel.textAlignment = NSTextAlignmentCenter;
+    self.awayScorersLabel.numberOfLines = 0;
+
+    [self.headerView addSubview:self.homeLogoView];
+    [self.headerView addSubview:self.awayLogoView];
     [self.headerView addSubview:self.homeLabel];
     [self.headerView addSubview:self.awayLabel];
     [self.headerView addSubview:self.scoreLabel];
     [self.headerView addSubview:self.statusLabel];
+    [self.headerView addSubview:self.homeScorersLabel];
+    [self.headerView addSubview:self.awayScorersLabel];
     self.tableView.tableHeaderView = self.headerView;
 
     [self updateHeader];
@@ -122,6 +158,47 @@
     if (self.match.live) {
         self.statusLabel.text = [NSString stringWithFormat:@"LIVE  %@", [self.match displayStatus]];
     }
+    self.homeScorersLabel.text = [self.homeScorers componentsJoinedByString:@"\n"];
+    self.awayScorersLabel.text = [self.awayScorers componentsJoinedByString:@"\n"];
+
+    CGFloat width = self.view.bounds.size.width;
+    CGFloat logoSize = width >= 600 ? 82 : 58;
+    CGFloat nameTop = 10 + logoSize + 4;
+    CGFloat nameHeight = 34;
+    CGFloat scorersTop = nameTop + nameHeight + 2;
+    CGFloat lineHeight = 14;
+    NSUInteger homeLines = MAX((NSUInteger)1, self.homeScorers.count);
+    NSUInteger awayLines = MAX((NSUInteger)1, self.awayScorers.count);
+    CGFloat height = scorersTop + MAX(homeLines, awayLines) * lineHeight + 6;
+    if (height < 124) {
+        height = 124;
+    }
+
+    self.headerView.frame = CGRectMake(0, 0, width, height);
+    self.homeLogoView.frame = CGRectMake(width / 4 - logoSize / 2, 10, logoSize, logoSize);
+    self.awayLogoView.frame = CGRectMake(width * 3 / 4 - logoSize / 2, 10, logoSize, logoSize);
+    self.homeLabel.frame = CGRectMake(4, nameTop, width / 2 - 8, nameHeight);
+    self.awayLabel.frame = CGRectMake(width / 2, nameTop, width / 2 - 4, nameHeight);
+    self.scoreLabel.frame = CGRectMake(width / 2 - 50, 8, 100, 42);
+    self.statusLabel.frame = CGRectMake(width / 2 - 50, 50, 100, 16);
+    self.homeScorersLabel.frame = CGRectMake(4, scorersTop, width / 2 - 8, homeLines * lineHeight);
+    self.awayScorersLabel.frame = CGRectMake(width / 2, scorersTop, width / 2 - 4, awayLines * lineHeight);
+
+    [self loadLogoForImageView:self.homeLogoView url:self.match.homeLogo];
+    [self loadLogoForImageView:self.awayLogoView url:self.match.awayLogo];
+    self.tableView.tableHeaderView = self.headerView;
+}
+
+- (void)loadLogoForImageView:(UIImageView *)imageView url:(NSString *)url {
+    imageView.image = [FTImageLoader cachedImageForURL:url];
+    if (imageView.image || url.length == 0) {
+        return;
+    }
+    [FTImageLoader loadImageAtURL:url completion:^(UIImage *image) {
+        if (image) {
+            imageView.image = image;
+        }
+    }];
 }
 
 - (void)load {
@@ -189,16 +266,23 @@
         } else if ([scoreObject isKindOfClass:[NSString class]] || [scoreObject isKindOfClass:[NSNumber class]]) {
             score = [scoreObject description];
         }
+        NSString *logo = [FTMatch logoURLForTeam:team];
         if ([side isEqualToString:@"home"]) {
             if (name.length) self.match.home = name;
             if (teamId.length) self.match.homeId = teamId;
             if (score) self.match.homeScore = score;
+            if (logo.length) self.match.homeLogo = logo;
         } else if ([side isEqualToString:@"away"]) {
             if (name.length) self.match.away = name;
             if (teamId.length) self.match.awayId = teamId;
             if (score) self.match.awayScore = score;
+            if (logo.length) self.match.awayLogo = logo;
         }
     }
+
+    NSDictionary *scorers = [self parseScorers:json];
+    self.homeScorers = scorers[@"home"];
+    self.awayScorers = scorers[@"away"];
     [self updateHeader];
 
     self.events = [self parseEvents:json];
@@ -337,6 +421,63 @@
         [info addObject:@{@"label": @"Kickoff", @"value": self.match.dateText}];
     }
     self.infoRows = info;
+}
+
+- (NSDictionary *)parseScorers:(NSDictionary *)json {
+    NSMutableArray *home = [NSMutableArray array];
+    NSMutableArray *away = [NSMutableArray array];
+    id keyEventsObject = json[@"keyEvents"];
+    NSArray *keyEvents = [keyEventsObject isKindOfClass:[NSArray class]] ? keyEventsObject : @[];
+
+    for (NSDictionary *event in keyEvents) {
+        if (![event isKindOfClass:[NSDictionary class]] || ![event[@"scoringPlay"] boolValue]) {
+            continue;
+        }
+        id eventTypeObject = event[@"type"];
+        NSDictionary *eventType = [eventTypeObject isKindOfClass:[NSDictionary class]] ? eventTypeObject : @{};
+        NSString *typeKey = [eventType[@"type"] isKindOfClass:[NSString class]] ? eventType[@"type"] : @"";
+
+        id participantsObject = event[@"participants"];
+        NSArray *participants = [participantsObject isKindOfClass:[NSArray class]] ? participantsObject : @[];
+        if (participants.count == 0 || ![participants[0] isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
+        id athleteObject = participants[0][@"athlete"];
+        NSDictionary *athlete = [athleteObject isKindOfClass:[NSDictionary class]] ? athleteObject : @{};
+        NSString *scorer = [athlete[@"displayName"] isKindOfClass:[NSString class]] ? athlete[@"displayName"] : @"";
+        if (scorer.length == 0) {
+            continue;
+        }
+
+        id teamObject = event[@"team"];
+        NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
+        NSString *teamId = [team[@"id"] isKindOfClass:[NSString class]] || [team[@"id"] isKindOfClass:[NSNumber class]]
+            ? [team[@"id"] description] : @"";
+        BOOL isHome = teamId.length && self.match.homeId.length && [teamId isEqualToString:self.match.homeId];
+        BOOL isAway = teamId.length && self.match.awayId.length && [teamId isEqualToString:self.match.awayId];
+        if (!isHome && !isAway) {
+            isHome = [FTMatch name:team[@"displayName"] matchesName:self.match.home];
+            isAway = !isHome && [FTMatch name:team[@"displayName"] matchesName:self.match.away];
+        }
+        if (!isHome && !isAway) {
+            continue;
+        }
+
+        id clockObject = event[@"clock"];
+        NSDictionary *clock = [clockObject isKindOfClass:[NSDictionary class]] ? clockObject : @{};
+        NSString *minute = [clock[@"displayValue"] isKindOfClass:[NSString class]] ? clock[@"displayValue"] : @"";
+        NSString *suffix = @"";
+        if ([typeKey rangeOfString:@"own-goal"].location != NSNotFound) {
+            suffix = @" (OG)";
+        } else if ([typeKey rangeOfString:@"penalty"].location != NSNotFound) {
+            suffix = @" (pen)";
+        }
+        NSString *line = minute.length
+            ? [NSString stringWithFormat:@"%@ %@%@", scorer, minute, suffix]
+            : [NSString stringWithFormat:@"%@%@", scorer, suffix];
+        [(isHome ? home : away) addObject:line];
+    }
+    return @{@"home": home, @"away": away};
 }
 
 - (NSArray *)parseEvents:(NSDictionary *)json {

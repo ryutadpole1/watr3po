@@ -3,13 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 export THEOS="${THEOS:-$HOME/theos}"
-export PATH="$THEOS/bin:$PATH"
+export PATH="$THEOS/toolchain/linux/iphone/bin:$THEOS/bin:$PATH"
 
 export LD_LIBRARY_PATH="/opt/llvm16/usr/lib/x86_64-linux-gnu:/opt/llvm16/usr/lib/llvm-16/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 make clean
 make FINALPACKAGE=1 TARGET_STRIP=: TARGET_CODESIGN=
-ldid -S .theos/obj/FutiOS.app/FutiOS
+"$THEOS/toolchain/linux/iphone/bin/ldid" -S .theos/obj/FutiOS.app/FutiOS
 
 mkdir -p packages
 VERSION=$(awk '/^Version:/ {print $2}' control)

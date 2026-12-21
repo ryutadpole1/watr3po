@@ -8,6 +8,12 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN football scores, league tables, FotMob-style lineups, player profiles with SofaScore photos, goal events, news, TV listings and club following for iOS 6.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
 
+## FutiOS 1.5.2
+
+- Match pages show the home club crest on the left and the away club crest on the right, with both club names underneath.
+- The score sits in the middle, and each club's goalscorers are listed under that club with the minute (penalties and own goals are marked).
+- The Scores tab has arrows and swipe navigation for going back a day. Older scores are fetched only when you go past yesterday.
+
 ## Structure
 
 - `screenrecorder/` — Theos source for watcord3r
@@ -40,12 +46,12 @@ The app and tweak share state through `CFPreferences` and Darwin notifications. 
 
 FutiOS has four tabs:
 
-- **Scores** — Yesterday / Today / Tomorrow, grouped by league, with live scores. Pull to refresh; it also refreshes every 30 seconds.
+- **Scores** — Yesterday / Today / Tomorrow, grouped by league, with live scores. Use the arrows or swipe right to go back a day; older scores load only when you go past yesterday. Pull to refresh; it also refreshes every 30 seconds.
 - **Follow** — follow clubs with the + button, see their next fixtures and recent results, page back through older results, and swipe to remove them. **Random league matches** shuffles a league and date for a quick look around.
 - **Tables** — choose a league and view its current standings.
 - **Info** — version and credits.
 
-Tap a match to see goals, cards and substitutions, both lineups with formations and substitutes, team stats, venue and attendance. Tap any player on the pitch or bench for their profile, stats, career and recent matches. Player photos and match ratings come from SofaScore; fallback photos are used only when SofaScore has no image. If ESPN has not published lineups yet, the app says so instead of showing an empty section. Data comes from ESPN's public soccer API. FutiOS is unofficial and is not affiliated with ESPN, FotMob, or any league. It bundles the Let's Encrypt, GTS and GlobalSign roots it needs because iOS 6's trust store predates them.
+Tap a match to see both club crests, the club names, the score in the middle, and the goalscorers under each club, followed by goals, cards and substitutions, both lineups with formations and substitutes, team stats, venue and attendance. Tap any player on the pitch or bench for their profile, stats, career and recent matches. Player photos and match ratings come from SofaScore; fallback photos are used only when SofaScore has no image. If ESPN has not published lineups yet, the app says so instead of showing an empty section. Data comes from ESPN's public soccer API. FutiOS is unofficial and is not affiliated with ESPN, FotMob, or any league. It bundles the Let's Encrypt, GTS and GlobalSign roots it needs because iOS 6's trust store predates them.
 
 ## Repo icon
 
@@ -64,11 +70,11 @@ make package FINALPACKAGE=1
 
 ### Linux
 
-`ld64.lld` cannot link armv7 Mach-O (it emits `VANILLA relocation` errors), so use a cctools-port `ld64` and the iOS 6.1 SDK:
+`ld64.lld` cannot link armv7 Mach-O, so use the cctools `ld64` that ships with the Theos Linux toolchain. The build targets iOS 6.0 with the iOS 9.3 SDK (the last Theos SDK that still has armv7 slices):
 
 ```
-# cctools-port ld64 at /opt/cctools/bin/x86_64-apple-darwin11-ld
-# iOS 6.1 SDK at $THEOS/sdks/iPhoneOS6.1.sdk
+# Theos toolchain provides clang and cctools ld64-609.
+# SDK: $THEOS/sdks/iPhoneOS9.3.sdk
 cd screenrecorder
 ./build_linux.sh
 ```
@@ -80,7 +86,7 @@ cd futios
 ./build_linux.sh
 ```
 
-`build_linux.sh` builds the tweak and the app with `TARGET_STRIP=: TARGET_CODESIGN=`, signs both with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz; Theos' `make package` hangs in `fakeroot-sysv` here). The Makefiles select the 6.1 SDK and the cctools linker on Linux automatically. ld64 242 cannot read `.tbd` stubs, so `$THEOS/vendor/lib/CydiaSubstrate.framework/CydiaSubstrate` must be a real (stub) dylib. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
+`build_linux.sh` builds the tweak and the app with `TARGET_STRIP=: TARGET_CODESIGN=`, signs both with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz; Theos' `make package` hangs in `fakeroot-sysv` here). The Makefiles select the 9.3 SDK and `LC_VERSION_MIN_IPHONEOS 6.0` on Linux. Theos' SDK is `.tbd`-only, so the build host needs symlink stubs for SDK dylibs that cctools ld64 follows as re-exports. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
 
 ## ⚠️ Token safety
 

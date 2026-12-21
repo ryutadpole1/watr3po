@@ -9,6 +9,8 @@
 @property (nonatomic, copy) NSString *away;
 @property (nonatomic, copy) NSString *homeId;
 @property (nonatomic, copy) NSString *awayId;
+@property (nonatomic, copy) NSString *homeLogo;
+@property (nonatomic, copy) NSString *awayLogo;
 @property (nonatomic, copy) NSString *homeScore;
 @property (nonatomic, copy) NSString *awayScore;
 @property (nonatomic, copy) NSString *status;
@@ -18,6 +20,7 @@
 @property (nonatomic, assign) BOOL live;
 
 + (instancetype)matchFromEvent:(NSDictionary *)event;
++ (NSString *)logoURLForTeam:(NSDictionary *)team;
 + (NSString *)normalizedName:(NSString *)name;
 + (BOOL)name:(NSString *)a matchesName:(NSString *)b;
 - (NSString *)displayStatus;

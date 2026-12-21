@@ -3,8 +3,8 @@ GO_EASY_ON_ME = 1
 ARCHS = armv7
 
 ifeq ($(shell uname -s),Linux)
-TARGET = iphone:clang:6.1:6.0
-FutiOS_LDFLAGS = -fuse-ld=/opt/cctools/bin/x86_64-apple-darwin11-ld
+TARGET = iphone:clang:9.3:6.0
+FutiOS_LDFLAGS =
 else
 TARGET = iphone:clang:latest:6.0
 endif
