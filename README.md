@@ -6,15 +6,22 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 5 and iOS 6.
-- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes Pinterest web URLs to HTTPS, sends a compatible browser User-Agent and headers for web content, keeps cookies enabled, and leaves signed API requests untouched.
+- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes safe Pinterest web page requests to HTTPS, sends a compatible browser User-Agent, and leaves API paths, POST bodies, OAuth and authorized requests untouched.
+
+## watint3rest 1.0.3
+- Narrowed the tweak after login crashes on 1.0.2. It now only adjusts safe Pinterest web GET/HEAD requests.
+- Leaves `api.pinterest.com`, `/resource/`, `/v3/`, `/secure/`, `/api/` and `/oauth` paths untouched.
+- Leaves every POST/PUT request and every request with an `Authorization` header or body untouched.
+- Removed the shared cookie-policy override.
+- Logs adjusted requests to syslog with the `[wat3ruse]` prefix.
 
 ## watint3rest 1.0.2
 
 - Targets the Pinterest app (`pinterest`) on iOS 6.
-- Rewrites `http://` Pinterest and pinimg web URLs to HTTPS before the request is sent.
-- Sends an iPhone Safari User-Agent, Referer, Accept-Language, and Pinterest app-state header for web content.
+- Rewrites `http://` Pinterest and pinimg web page URLs to HTTPS before the request is sent.
+- Sends an iPhone Safari User-Agent for web content.
 - Leaves `api.pinterest.com` requests alone so the app's OAuth signature and login/signup flow stay valid.
-- Keeps the shared cookie store on `Always` so login and session cookies survive the old app's request handling.
+- Kept the shared cookie store on `Always`; this was removed in 1.0.3.
 
 ## FutiOS 1.6.0
 

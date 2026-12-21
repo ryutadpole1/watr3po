@@ -298,6 +298,21 @@ Description: watint3rest fixes Pinterest on iOS 6 by normalizing Pinterest web U
 Author: ryutadpole1
 Name: watint3rest
 
+Package: com.wat3ruse.pinteresti6fix
+Version: 1.0.3
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Filename: debs/com.wat3ruse.pinteresti6fix_1.0.3_iphoneos-arm.deb
+Size: 6190
+MD5sum: b114ce082781c9d8fec654b06ddbb818
+SHA1: ef14fe76a7c08e46cd07931eaeb3f0679210c35a
+SHA256: 453f7601fe8ece5bb15e1c4c9cad22fd41741948e594e56f593fb5403259bc43
+Section: Tweaks
+Description: watint3rest fixes Pinterest on iOS 6 by normalizing safe Pinterest web page requests to HTTPS and sending a compatible browser User-Agent. It leaves API paths, POST bodies, OAuth and authorized requests untouched, and no longer changes the shared cookie policy.
+Author: ryutadpole1
+Name: watint3rest
+
 Package: com.wat3ruse.screenrecorder
 Version: 1.2.0
 Architecture: iphoneos-arm

@@ -19,6 +19,32 @@ static BOOL PinterestAPIHost(NSURL *url) {
     return [url.host.lowercaseString isEqualToString:@"api.pinterest.com"];
 }
 
+static BOOL PinterestAPIPath(NSURL *url) {
+    NSString *path = url.path.lowercaseString;
+    return [path hasPrefix:@"/resource/"] ||
+           [path hasPrefix:@"/v3/"] ||
+           [path hasPrefix:@"/secure/"] ||
+           [path hasPrefix:@"/api/"] ||
+           [path hasPrefix:@"/oauth"];
+}
+
+static BOOL PinterestRequestIsSafeToAdjust(NSURLRequest *request) {
+    if (!PinterestHost(request.URL) || PinterestAPIHost(request.URL) || PinterestAPIPath(request.URL)) {
+        return NO;
+    }
+    NSString *method = request.HTTPMethod.uppercaseString;
+    if (![method isEqualToString:@"GET"] && ![method isEqualToString:@"HEAD"]) {
+        return NO;
+    }
+    if (request.HTTPBody.length > 0 || request.HTTPBodyStream != nil) {
+        return NO;
+    }
+    if ([request valueForHTTPHeaderField:@"Authorization"].length > 0) {
+        return NO;
+    }
+    return YES;
+}
+
 static NSURL *PinterestHTTPSURL(NSURL *url) {
     if (!PinterestHost(url) || ![url.scheme.lowercaseString isEqualToString:@"http"]) {
         return url;
@@ -31,37 +57,38 @@ static NSURL *PinterestHTTPSURL(NSURL *url) {
 }
 
 static void PinterestApplyHeaders(NSMutableURLRequest *request) {
-    if (!PinterestHost(request.URL) || PinterestAPIHost(request.URL)) {
+    if (!PinterestRequestIsSafeToAdjust(request)) {
         return;
     }
     [request setValue:kPinterestUserAgent forHTTPHeaderField:@"User-Agent"];
-    [request setValue:@"https://www.pinterest.com/" forHTTPHeaderField:@"Referer"];
-    [request setValue:@"en-US,en;q=0.9" forHTTPHeaderField:@"Accept-Language"];
-    if (![request valueForHTTPHeaderField:@"Accept"]) {
-        [request setValue:@"application/json, text/plain, */*" forHTTPHeaderField:@"Accept"];
-    }
-    if (![request valueForHTTPHeaderField:@"X-Pinterest-AppState"]) {
-        [request setValue:@"active" forHTTPHeaderField:@"X-Pinterest-AppState"];
-    }
 }
 
 static NSURLRequest *PinterestAdjustedRequest(NSURLRequest *request) {
-    // Signed API calls must reach Pinterest exactly as the app built them.
-    if (!PinterestHost(request.URL) || PinterestAPIHost(request.URL)) {
+    if (!PinterestRequestIsSafeToAdjust(request)) {
         return request;
     }
-    NSMutableURLRequest *adjusted = [request mutableCopy];
-    adjusted.URL = PinterestHTTPSURL(adjusted.URL);
-    PinterestApplyHeaders(adjusted);
-    return adjusted;
+    @try {
+        NSMutableURLRequest *adjusted = [request mutableCopy];
+        NSURL *httpsURL = PinterestHTTPSURL(adjusted.URL);
+        if (httpsURL) {
+            adjusted.URL = httpsURL;
+        }
+        PinterestApplyHeaders(adjusted);
+        NSLog(@"[wat3ruse] adjusted %@ %@", adjusted.HTTPMethod, adjusted.URL.absoluteString);
+        return adjusted;
+    } @catch (NSException *exception) {
+        NSLog(@"[wat3ruse] request adjustment failed: %@", exception);
+        return request;
+    }
 }
 
 %group PinterestFix
 
 %hook NSMutableURLRequest
 - (void)setValue:(NSString *)value forHTTPHeaderField:(NSString *)field {
-    if ([field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame &&
-        PinterestHost(self.URL) && !PinterestAPIHost(self.URL)) {
+    if (field.length > 0 &&
+        [field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame &&
+        PinterestRequestIsSafeToAdjust(self)) {
         value = kPinterestUserAgent;
     }
     %orig(value, field);
@@ -90,17 +117,9 @@ static NSURLRequest *PinterestAdjustedRequest(NSURLRequest *request) {
 }
 %end
 
-%hook NSHTTPCookieStorage
-+ (NSHTTPCookieStorage *)sharedHTTPCookieStorage {
-    NSHTTPCookieStorage *storage = %orig;
-    [storage setCookieAcceptPolicy:NSHTTPCookieAcceptPolicyAlways];
-    return storage;
-}
-%end
-
 %end
 
 %ctor {
     %init(PinterestFix);
-    NSLog(@"[wat3ruse] Pinterest iOS 6 fix loaded");
+    NSLog(@"[wat3ruse] Pinterest iOS 6 fix 1.0.3 loaded");
 }
