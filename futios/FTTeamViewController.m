@@ -55,7 +55,7 @@
 }
 
 - (void)load {
-    if (self.loading) {
+    if (self.loading || self.loadingOlder) {
         [self.refreshControl endRefreshing];
         return;
     }
@@ -136,7 +136,7 @@
 }
 
 - (void)loadOlder {
-    if (self.loadingOlder) {
+    if (self.loading || self.loadingOlder) {
         return;
     }
     if (self.visiblePastCount < (NSInteger)self.past.count) {
