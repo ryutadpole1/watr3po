@@ -1,0 +1,9 @@
+Package: com.wat3ruse.pinteresti6fix
+Name: wat3ruse - Pinterest iOS 6 Fix
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Fixes Pinterest on iOS 6 by normalizing Pinterest URLs to HTTPS, sending a compatible browser User-Agent and headers, and keeping cookies enabled.
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Section: Tweaks
+Maintainer: ryutadpole1
+Author: ryutadpole1

@@ -253,6 +253,21 @@ Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, t
 Author: ryutadpole1
 Name: FutiOS
 
+Package: com.wat3ruse.pinteresti6fix
+Version: 1.0.0
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Filename: debs/com.wat3ruse.pinteresti6fix_1.0.0_iphoneos-arm.deb
+Size: 5150
+MD5sum: 799fcf53e8da1d09a12e7541cc76ad8e
+SHA1: d4a34a0dd65aa1b24dc5f47710ab7e231baf363e
+SHA256: a6e0b9d4725f982cc2cabac8c2d0759ddff34d1e04bd90d8c76a478f4549d717
+Section: Tweaks
+Description: Fixes Pinterest on iOS 6 by normalizing Pinterest URLs to HTTPS, sending a compatible browser User-Agent and headers, and keeping cookies enabled.
+Author: ryutadpole1
+Name: wat3ruse - Pinterest iOS 6 Fix
+
 Package: com.wat3ruse.screenrecorder
 Version: 1.2.0
 Architecture: iphoneos-arm
