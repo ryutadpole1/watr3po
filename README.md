@@ -5,7 +5,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 ## Packages
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
-- **FutiOS** (`com.wat3ruse.futios`) — ESPN football scores, league tables, FotMob-style lineups, goal events, news, TV listings and club following for iOS 6.
+- **FutiOS** (`com.wat3ruse.futios`) — ESPN football scores, league tables, FotMob-style lineups, player profiles, goal events, news, TV listings and club following for iOS 6.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
 
 ## Structure
@@ -41,11 +41,11 @@ The app and tweak share state through `CFPreferences` and Darwin notifications. 
 FutiOS has four tabs:
 
 - **Scores** — Yesterday / Today / Tomorrow, grouped by league, with live scores. Pull to refresh; it also refreshes every 30 seconds.
-- **Follow** — follow clubs with the + button, see their next fixtures, and swipe to remove them. **Random league matches** shuffles a league and date for a quick look around.
+- **Follow** — follow clubs with the + button, see their next fixtures and recent results, page back through older results, and swipe to remove them. **Random league matches** shuffles a league and date for a quick look around.
 - **Tables** — choose a league and view its current standings.
 - **Info** — version and credits.
 
-Tap a match to see goals, cards and substitutions, both lineups with formations and substitutes, team stats, venue and attendance. If ESPN has not published lineups yet, the app says so instead of showing an empty section. Data comes from ESPN's public soccer API. FutiOS is unofficial and is not affiliated with ESPN, FotMob, or any league. It bundles the Let's Encrypt roots it needs because iOS 6's trust store predates them.
+Tap a match to see goals, cards and substitutions, both lineups with formations and substitutes, team stats, venue and attendance. Tap any player on the pitch or bench for their profile, stats, career and recent matches. If ESPN has not published lineups yet, the app says so instead of showing an empty section. Data comes from ESPN's public soccer API. FutiOS is unofficial and is not affiliated with ESPN, FotMob, or any league. It bundles the Let's Encrypt, GTS and GlobalSign roots it needs because iOS 6's trust store predates them.
 
 ## Repo icon
 

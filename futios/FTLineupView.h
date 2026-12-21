@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 
 @interface FTLineupPitchView : UIView
+@property (nonatomic, copy) void (^onPlayerTap)(NSDictionary *player);
 - (void)configureWithTeam:(NSDictionary *)team;
 - (void)configureWithTeam:(NSDictionary *)team sofaPlayers:(NSDictionary *)sofaPlayers;
 @end

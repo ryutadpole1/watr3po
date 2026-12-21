@@ -51,8 +51,39 @@
 }
 
 - (void)fetchTeamScheduleForTeam:(NSString *)teamId league:(NSString *)slug completion:(FTJSONCompletion)completion {
+    [self fetchTeamScheduleForTeam:teamId league:slug season:0 completion:completion];
+}
+
+- (void)fetchTeamScheduleForTeam:(NSString *)teamId league:(NSString *)slug season:(NSInteger)season completion:(FTJSONCompletion)completion {
     NSString *url = [NSString stringWithFormat:@"https://site.api.espn.com/apis/site/v2/sports/soccer/%@/teams/%@/schedule", slug, teamId];
+    if (season > 0) {
+        url = [url stringByAppendingFormat:@"?season=%ld", (long)season];
+    }
     [self getJSON:url completion:completion];
+}
+
+- (void)fetchPlayerResource:(NSString *)resource athleteId:(NSString *)athleteId completion:(FTJSONCompletion)completion {
+    NSString *url = [NSString stringWithFormat:@"https://site.web.api.espn.com/apis/common/v3/sports/soccer/all/athletes/%@", athleteId];
+    if (resource.length > 0) {
+        url = [url stringByAppendingFormat:@"/%@", resource];
+    }
+    [self getJSON:url completion:completion];
+}
+
+- (void)fetchPlayerProfileForId:(NSString *)athleteId completion:(FTJSONCompletion)completion {
+    [self fetchPlayerResource:nil athleteId:athleteId completion:completion];
+}
+
+- (void)fetchPlayerOverviewForId:(NSString *)athleteId completion:(FTJSONCompletion)completion {
+    [self fetchPlayerResource:@"overview" athleteId:athleteId completion:completion];
+}
+
+- (void)fetchPlayerBioForId:(NSString *)athleteId completion:(FTJSONCompletion)completion {
+    [self fetchPlayerResource:@"bio" athleteId:athleteId completion:completion];
+}
+
+- (void)fetchPlayerGamelogForId:(NSString *)athleteId completion:(FTJSONCompletion)completion {
+    [self fetchPlayerResource:@"gamelog" athleteId:athleteId completion:completion];
 }
 
 - (void)searchTeams:(NSString *)query completion:(FTJSONCompletion)completion {

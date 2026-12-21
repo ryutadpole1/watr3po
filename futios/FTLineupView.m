@@ -1,13 +1,8 @@
 #import "FTLineupView.h"
 #import "FTTheme.h"
-#import "FTHTTP.h"
+#import "FTImageLoader.h"
 #import "FTMatch.h"
 #import <QuartzCore/QuartzCore.h>
-
-@interface FTLineupImageLoader : NSObject
-+ (void)loadImageAtURL:(NSString *)url completion:(void (^)(UIImage *image))completion;
-+ (UIImage *)cachedImageForURL:(NSString *)url;
-@end
 
 static NSString *FTPlayerPosition(NSDictionary *player) {
     NSString *position = player[@"position"];
@@ -127,6 +122,7 @@ static NSArray *FTSortedBySide(NSArray *players) {
 @interface FTLineupPitchView ()
 @property (nonatomic, strong) NSDictionary *team;
 @property (nonatomic, strong) NSDictionary *sofaPlayers;
+@property (nonatomic, strong) NSMutableArray *hitTargets;
 @end
 
 @implementation FTLineupPitchView
@@ -136,6 +132,7 @@ static NSArray *FTSortedBySide(NSArray *players) {
     if (self) {
         self.backgroundColor = [FTTheme background];
         self.opaque = YES;
+        self.hitTargets = [NSMutableArray array];
     }
     return self;
 }
@@ -196,7 +193,11 @@ static NSArray *FTSortedBySide(NSArray *players) {
             continue;
         }
         __weak FTLineupPitchView *weakSelf = self;
-        [FTLineupImageLoader loadImageAtURL:url completion:^(UIImage *image) {
+        NSString *name = player[@"name"];
+        if (![name isKindOfClass:[NSString class]] || name.length == 0) {
+            name = player[@"shortName"];
+        }
+        [FTImageLoader loadPlayerImageForName:name faceURL:url completion:^(UIImage *image) {
             if (image) {
                 [weakSelf setNeedsDisplay];
             }
@@ -206,6 +207,7 @@ static NSArray *FTSortedBySide(NSArray *players) {
 
 - (void)drawRect:(CGRect)rect {
     CGContextRef context = UIGraphicsGetCurrentContext();
+    [self.hitTargets removeAllObjects];
     [[FTTheme background] setFill];
     CGContextFillRect(context, rect);
 
@@ -452,10 +454,18 @@ static UIColor *FTRatingColor(double value) {
     CGContextRef context = UIGraphicsGetCurrentContext();
     CGFloat radius = 14.0;
     CGRect circle = CGRectMake(x - radius, y - radius, radius * 2, radius * 2);
+    [self.hitTargets addObject:@{@"player": player, @"rect": [NSValue valueWithCGRect:circle]}];
 
     NSDictionary *sofaInfo = [self sofaInfoForPlayer:player];
     NSString *faceURL = [self faceURLForPlayer:player];
-    UIImage *face = [FTLineupImageLoader cachedImageForURL:faceURL];
+    NSString *name = player[@"name"];
+    if (![name isKindOfClass:[NSString class]] || name.length == 0) {
+        name = player[@"shortName"];
+    }
+    UIImage *face = [FTImageLoader cachedImageForURL:faceURL];
+    if (!face) {
+        face = [FTImageLoader cachedImageForName:name];
+    }
 
     if (face) {
         CGContextSaveGState(context);
@@ -471,11 +481,11 @@ static UIColor *FTRatingColor(double value) {
         CGContextSetFillColorWithColor(context, [UIColor colorWithWhite:0.06 alpha:0.94].CGColor);
         CGContextFillEllipseInRect(context, circle);
 
-        NSString *name = player[@"shortName"];
-        if (![name isKindOfClass:[NSString class]] || name.length == 0) {
-            name = player[@"name"];
+        NSString *displayName = player[@"shortName"];
+        if (![displayName isKindOfClass:[NSString class]] || displayName.length == 0) {
+            displayName = player[@"name"];
         }
-        NSString *initials = FTInitialsForName(name);
+        NSString *initials = FTInitialsForName(displayName);
         [[UIColor whiteColor] set];
         [initials drawInRect:CGRectMake(x - radius, y - 6, radius * 2, 12)
                     withFont:[FTTheme boldFont:9]
@@ -502,18 +512,32 @@ static UIColor *FTRatingColor(double value) {
                      alignment:NSTextAlignmentCenter];
     }
 
-    NSString *name = player[@"shortName"];
-    if (![name isKindOfClass:[NSString class]] || name.length == 0) {
-        name = player[@"name"];
+    NSString *labelName = player[@"shortName"];
+    if (![labelName isKindOfClass:[NSString class]] || labelName.length == 0) {
+        labelName = player[@"name"];
     }
-    if (![name isKindOfClass:[NSString class]]) {
-        name = @"";
+    if (![labelName isKindOfClass:[NSString class]]) {
+        labelName = @"";
     }
     [[UIColor colorWithWhite:1.0 alpha:0.94] set];
-    [name drawInRect:CGRectMake(x - 36, y + radius + 1, 72, 10)
+    [labelName drawInRect:CGRectMake(x - 36, y + radius + 1, 72, 10)
             withFont:[FTTheme boldFont:7]
        lineBreakMode:NSLineBreakByTruncatingTail
            alignment:NSTextAlignmentCenter];
+}
+
+- (void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event {
+    CGPoint point = [[touches anyObject] locationInView:self];
+    for (NSDictionary *target in [self.hitTargets reverseObjectEnumerator]) {
+        CGRect rect = [target[@"rect"] CGRectValue];
+        if (CGRectContainsPoint(rect, point)) {
+            if (self.onPlayerTap) {
+                self.onPlayerTap(target[@"player"]);
+            }
+            return;
+        }
+    }
+    [super touchesEnded:touches withEvent:event];
 }
 
 - (void)drawField:(CGRect)field context:(CGContextRef)context {
@@ -582,45 +606,7 @@ static UIColor *FTRatingColor(double value) {
 
 #pragma mark - Player row
 
-@implementation FTLineupImageLoader
 
-+ (NSMutableDictionary *)cache {
-    static NSMutableDictionary *cache = nil;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        cache = [NSMutableDictionary dictionary];
-    });
-    return cache;
-}
-
-+ (UIImage *)cachedImageForURL:(NSString *)url {
-    if (url.length == 0) {
-        return nil;
-    }
-    id cached = [self cache][url];
-    return (cached && cached != [NSNull null]) ? cached : nil;
-}
-
-+ (void)loadImageAtURL:(NSString *)url completion:(void (^)(UIImage *))completion {
-    if (url.length == 0) {
-        completion(nil);
-        return;
-    }
-    id cached = [self cache][url];
-    if (cached) {
-        completion(cached == [NSNull null] ? nil : cached);
-        return;
-    }
-    [FTHTTP getURL:[NSURL URLWithString:url] completion:^(NSData *data, NSError *error) {
-        UIImage *image = (!error && data.length > 0) ? [UIImage imageWithData:data] : nil;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [self cache][url] = image ?: [NSNull null];
-            completion(image);
-        });
-    }];
-}
-
-@end
 
 @interface FTLineupPlayerCell ()
 @property (nonatomic, strong) UIImageView *faceView;
@@ -629,6 +615,7 @@ static UIColor *FTRatingColor(double value) {
 @property (nonatomic, strong) UILabel *positionLabel;
 @property (nonatomic, strong) UILabel *ratingLabel;
 @property (nonatomic, copy) NSString *faceURL;
+@property (nonatomic, copy) NSString *faceKey;
 @end
 
 @implementation FTLineupPlayerCell
@@ -638,7 +625,8 @@ static UIColor *FTRatingColor(double value) {
     if (self) {
         self.backgroundColor = [FTTheme cell];
         self.contentView.backgroundColor = [FTTheme cell];
-        self.selectionStyle = UITableViewCellSelectionStyleNone;
+        self.selectionStyle = UITableViewCellSelectionStyleGray;
+        self.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
 
         _faceView = [[UIImageView alloc] initWithFrame:CGRectMake(14, 7, 38, 38)];
         _faceView.contentMode = UIViewContentModeScaleAspectFill;
@@ -687,14 +675,15 @@ static UIColor *FTRatingColor(double value) {
     CGFloat width = self.contentView.bounds.size.width;
     self.faceView.frame = CGRectMake(14, 7, 38, 38);
     self.initialsLabel.frame = self.faceView.bounds;
-    self.nameLabel.frame = CGRectMake(60, 7, width - 60 - 62, 19);
-    self.positionLabel.frame = CGRectMake(60, 27, width - 60 - 62, 14);
-    self.ratingLabel.frame = CGRectMake(width - 54, 13, 42, 24);
+    self.nameLabel.frame = CGRectMake(60, 7, width - 60 - 88, 19);
+    self.positionLabel.frame = CGRectMake(60, 27, width - 60 - 88, 14);
+    self.ratingLabel.frame = CGRectMake(width - 80, 13, 42, 24);
 }
 
 - (void)prepareForReuse {
     [super prepareForReuse];
     self.faceURL = nil;
+    self.faceKey = nil;
     self.faceView.image = nil;
     self.initialsLabel.hidden = NO;
 }
@@ -764,13 +753,14 @@ static UIColor *FTRatingColor(double value) {
         faceURL = nil;
     }
     self.faceURL = faceURL;
+    self.faceKey = name;
     self.faceView.image = nil;
     self.initialsLabel.hidden = NO;
     if (faceURL.length > 0) {
         __weak FTLineupPlayerCell *weakSelf = self;
-        [FTLineupImageLoader loadImageAtURL:faceURL completion:^(UIImage *image) {
+        [FTImageLoader loadPlayerImageForName:name faceURL:faceURL completion:^(UIImage *image) {
             FTLineupPlayerCell *strongSelf = weakSelf;
-            if (!strongSelf || ![strongSelf.faceURL isEqualToString:faceURL]) {
+            if (!strongSelf || ![strongSelf.faceKey isEqualToString:name]) {
                 return;
             }
             if (image) {

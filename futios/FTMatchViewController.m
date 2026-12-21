@@ -4,6 +4,7 @@
 #import "FTCells.h"
 #import "FTFollowStore.h"
 #import "FTLineupView.h"
+#import "FTPlayerViewController.h"
 
 @interface FTMatchViewController ()
 @property (nonatomic, strong) FTMatch *match;
@@ -481,6 +482,10 @@
                 @"name": name,
                 @"shortName": shortName,
                 @"lastName": lastName,
+                @"athleteId": athleteId,
+                @"teamId": [team[@"id"] description] ?: @"",
+                @"teamName": teamName,
+                @"leagueSlug": self.match.leagueSlug ?: @"all",
                 @"headshotURL": headshotURL ?: @"",
                 @"jersey": jersey,
                 @"position": position,
@@ -499,6 +504,8 @@
         }
         [lineups addObject:@{
             @"name": teamName,
+            @"id": [team[@"id"] description] ?: @"",
+            @"leagueSlug": self.match.leagueSlug ?: @"all",
             @"formation": formation,
             @"starters": starters,
             @"subs": subs
@@ -787,6 +794,10 @@
             FTLineupPitchView *pitch = (FTLineupPitchView *)[cell.contentView viewWithTag:77];
             pitch.frame = cell.contentView.bounds;
             [pitch configureWithTeam:team sofaPlayers:self.sofaPlayers];
+            __weak FTMatchViewController *weakSelf = self;
+            pitch.onPlayerTap = ^(NSDictionary *player) {
+                [weakSelf openPlayer:player];
+            };
             return cell;
         }
 
@@ -839,6 +850,33 @@
     cell.textLabel.text = row[@"label"];
     cell.detailTextLabel.text = row[@"value"];
     return cell;
+}
+
+
+- (void)openPlayer:(NSDictionary *)player {
+    NSString *athleteId = player[@"athleteId"];
+    if (![athleteId isKindOfClass:[NSString class]] || athleteId.length == 0) {
+        UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"FutiOS"
+                                                        message:@"This player does not have a profile yet."
+                                                       delegate:nil
+                                              cancelButtonTitle:@"OK"
+                                              otherButtonTitles:nil];
+        [alert show];
+        return;
+    }
+    FTPlayerViewController *controller = [[FTPlayerViewController alloc] initWithPlayer:player];
+    [self.navigationController pushViewController:controller animated:YES];
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section != 1 || self.lineups.count == 0) {
+        return;
+    }
+    NSDictionary *info = [self lineupRowInfoForRow:indexPath.row];
+    if ([info[@"type"] isEqualToString:@"sub"]) {
+        [self openPlayer:info[@"player"]];
+    }
 }
 
 @end
