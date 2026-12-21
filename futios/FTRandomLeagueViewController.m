@@ -10,6 +10,7 @@
 @property (nonatomic, strong) NSDate *matchDate;
 @property (nonatomic, assign) BOOL fixedLeague;
 @property (nonatomic, strong) NSArray *matches;
+@property (nonatomic, strong) UILabel *dateLabel;
 @property (nonatomic, assign) BOOL loading;
 @end
 
@@ -36,6 +37,7 @@
     [self.refreshControl addTarget:self action:@selector(load) forControlEvents:UIControlEventValueChanged];
 
     if (self.fixedLeague) {
+        [self addDateHeader];
         [self load];
     } else {
         self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Shuffle"
@@ -44,6 +46,62 @@
                                                                                  action:@selector(shuffle)];
         [self shuffle];
     }
+}
+
+- (void)addDateHeader {
+    CGFloat width = self.view.bounds.size.width;
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 32)];
+    header.backgroundColor = [FTTheme header];
+
+    UIButton *older = [UIButton buttonWithType:UIButtonTypeCustom];
+    older.frame = CGRectMake(4, 0, 44, 32);
+    older.titleLabel.font = [FTTheme boldFont:22];
+    [older setTitle:@"‹" forState:UIControlStateNormal];
+    [older setTitleColor:[FTTheme text] forState:UIControlStateNormal];
+    older.accessibilityLabel = @"Older matches";
+    [older addTarget:self action:@selector(goOlder) forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:older];
+
+    UIButton *newer = [UIButton buttonWithType:UIButtonTypeCustom];
+    newer.frame = CGRectMake(width - 48, 0, 44, 32);
+    newer.titleLabel.font = [FTTheme boldFont:22];
+    [newer setTitle:@"›" forState:UIControlStateNormal];
+    [newer setTitleColor:[FTTheme text] forState:UIControlStateNormal];
+    newer.accessibilityLabel = @"Newer matches";
+    [newer addTarget:self action:@selector(goNewer) forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:newer];
+
+    self.dateLabel = [[UILabel alloc] initWithFrame:CGRectMake(50, 0, width - 100, 32)];
+    self.dateLabel.backgroundColor = [UIColor clearColor];
+    self.dateLabel.textColor = [FTTheme muted];
+    self.dateLabel.font = [FTTheme font:12];
+    self.dateLabel.textAlignment = NSTextAlignmentCenter;
+    [header addSubview:self.dateLabel];
+    self.tableView.tableHeaderView = header;
+    [self updateDateLabel];
+}
+
+- (void)updateDateLabel {
+    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+    formatter.dateFormat = @"EEE d MMM";
+    self.dateLabel.text = [formatter stringFromDate:self.matchDate];
+}
+
+- (void)goOlder {
+    [self changeDateBy:-1];
+}
+
+- (void)goNewer {
+    [self changeDateBy:1];
+}
+
+- (void)changeDateBy:(NSInteger)days {
+    if (self.loading) {
+        return;
+    }
+    self.matchDate = [self.matchDate dateByAddingTimeInterval:days * 86400.0];
+    [self updateDateLabel];
+    [self load];
 }
 
 - (void)shuffle {

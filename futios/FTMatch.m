@@ -58,7 +58,13 @@
             @"conmebol.america", @"concacaf.gold", @"concacaf.nations.league", @"afc.asian.cup",
             nil];
     });
-    return [slugs containsObject:slug];
+    if ([slugs containsObject:slug]) {
+        return YES;
+    }
+    if ([slug hasPrefix:@"fifa."] && ![slug hasPrefix:@"fifa.cwc"] && ![slug hasPrefix:@"fifa.club"]) {
+        return YES;
+    }
+    return [slug hasPrefix:@"uefa.w."];
 }
 
 + (BOOL)isNationTeam:(NSDictionary *)team {
