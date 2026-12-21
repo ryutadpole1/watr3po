@@ -19,6 +19,7 @@ Repo URL: `https://ryutadpole1.github.io/wat3ruse/`
 
 1. Sources → Edit → Add → `https://ryutadpole1.github.io/wat3ruse/`
 2. Install **wat3ruse Screen Recorder**
+3. Respring SpringBoard after installation so MobileSubstrate loads the tweak.
 
 ## Screen recorder usage
 
