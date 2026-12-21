@@ -853,6 +853,20 @@
 }
 
 
+- (NSString *)sofaImageURLForPlayer:(NSDictionary *)player {
+    NSDictionary *sofa = [self sofaInfoForPlayer:player];
+    NSString *url = sofa[@"imageURL"];
+    if ([url isKindOfClass:[NSString class]] && url.length) {
+        return url;
+    }
+    id playerId = sofa[@"playerId"];
+    if ([playerId isKindOfClass:[NSNumber class]] || [playerId isKindOfClass:[NSString class]]) {
+        return [NSString stringWithFormat:@"https://img.sofascore.com/api/v1/player/%@/image",
+                [playerId description]];
+    }
+    return nil;
+}
+
 - (void)openPlayer:(NSDictionary *)player {
     NSString *athleteId = player[@"athleteId"];
     if (![athleteId isKindOfClass:[NSString class]] || athleteId.length == 0) {
@@ -864,7 +878,12 @@
         [alert show];
         return;
     }
-    FTPlayerViewController *controller = [[FTPlayerViewController alloc] initWithPlayer:player];
+    NSMutableDictionary *profilePlayer = [player mutableCopy];
+    NSString *sofaImageURL = [self sofaImageURLForPlayer:player];
+    if (sofaImageURL.length) {
+        profilePlayer[@"sofaImageURL"] = sofaImageURL;
+    }
+    FTPlayerViewController *controller = [[FTPlayerViewController alloc] initWithPlayer:profilePlayer];
     [self.navigationController pushViewController:controller animated:YES];
 }
 

@@ -132,7 +132,10 @@ typedef enum {
     CGFloat hue = (CGFloat)(hash % 360) / 360.0;
     self.faceView.backgroundColor = [UIColor colorWithHue:hue saturation:0.42 brightness:0.52 alpha:1.0];
 
-    NSString *faceURL = player[@"headshotURL"];
+    NSString *faceURL = player[@"sofaImageURL"];
+    if (![faceURL isKindOfClass:[NSString class]] || faceURL.length == 0) {
+        faceURL = player[@"headshotURL"];
+    }
     self.faceKey = name;
     self.faceView.image = nil;
     self.initialsLabel.hidden = NO;

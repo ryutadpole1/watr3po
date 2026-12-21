@@ -251,6 +251,9 @@
             if ([lastNameObject isKindOfClass:[NSString class]]) info[@"lastName"] = lastNameObject;
             if (rating) info[@"rating"] = rating;
             if (imageURL) info[@"imageURL"] = imageURL;
+            if ([playerId isKindOfClass:[NSNumber class]] || [playerId isKindOfClass:[NSString class]]) {
+                info[@"playerId"] = [playerId description];
+            }
 
             NSMutableArray *keys = [NSMutableArray array];
             [keys addObject:name];
