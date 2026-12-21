@@ -8,6 +8,10 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 5 and iOS 6.
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes safe Pinterest web page requests to HTTPS, sends a compatible browser User-Agent, and leaves API paths, POST bodies, OAuth and authorized requests untouched.
 
+## watint3rest 1.0.5
+
+- Diagnostic build with no hooks at all. Use this to check whether Pinterest still crashes when watint3rest only loads and does nothing. It does not modify requests.
+
 ## watint3rest 1.0.4
 
 - Removes the `NSURLConnection` hooks and request copying that were still present in 1.0.3.
@@ -29,6 +33,10 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - Sends an iPhone Safari User-Agent for web content.
 - Leaves `api.pinterest.com` requests alone so the app's OAuth signature and login/signup flow stay valid.
 - Kept the shared cookie store on `Always`; this was removed in 1.0.3.
+
+## FutiOS 1.6.4
+
+- Diagnostic build: all custom TLS handling is removed. `NSURLConnection` uses iOS's normal certificate validation. Use this to confirm whether the crash is in the custom trust code or elsewhere.
 
 ## FutiOS 1.6.3
 

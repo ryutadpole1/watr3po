@@ -1,8 +1,8 @@
 Package: com.wat3ruse.pinteresti6fix
 Name: watint3rest
-Version: 1.0.4
+Version: 1.0.5
 Architecture: iphoneos-arm
-Description: watint3rest fixes Pinterest on iOS 6 by normalizing safe Pinterest web page requests to HTTPS and sending a compatible browser User-Agent. 1.0.4 removes the NSURLConnection hooks and request copying; API, login, signup, OAuth, POST and authorized requests are left untouched.
+Description: watint3rest 1.0.5 is a diagnostic build with no hooks, used to check whether the tweak is involved in the Pinterest crash. It does not modify any requests.
 Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
 Section: Tweaks
 Maintainer: ryutadpole1
