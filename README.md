@@ -1,6 +1,6 @@
-# wat3ruse — Cydia Repo
+# watr3po — Cydia Repo
 
-Repo URL: `https://ryutadpole1.github.io/wat3ruse/`
+Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 ## Packages
 
@@ -20,7 +20,7 @@ Repo URL: `https://ryutadpole1.github.io/wat3ruse/`
 
 ## Add the repo in Cydia
 
-1. Sources → Edit → Add → `https://ryutadpole1.github.io/wat3ruse/`
+1. Sources → Edit → Add → `https://ryutadpole1.github.io/watr3po/`
 2. Install **watcord3r**
 3. Respring SpringBoard after installation so MobileSubstrate loads the tweak and the app icon appears.
 
