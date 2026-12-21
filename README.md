@@ -52,7 +52,7 @@ cd screenrecorder
 ./build_linux.sh
 ```
 
-`build_linux.sh` runs `make FINALPACKAGE=1 TARGET_STRIP=: TARGET_CODESIGN=`, signs the unstripped fat binary with `ldid -S`, and builds the `.deb` with `dpkg-deb --root-owner-group` (Theos' `make package` hangs in `fakeroot-sysv` here). The Makefile selects the 6.1 SDK and the cctools linker on Linux automatically. ld64 242 cannot read `.tbd` stubs, so `$THEOS/vendor/lib/CydiaSubstrate.framework/CydiaSubstrate` must be a real (stub) dylib. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
+`build_linux.sh` runs `make FINALPACKAGE=1 TARGET_STRIP=: TARGET_CODESIGN=`, signs the unstripped fat binary with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz) (Theos' `make package` hangs in `fakeroot-sysv` here). The Makefile selects the 6.1 SDK and the cctools linker on Linux automatically. ld64 242 cannot read `.tbd` stubs, so `$THEOS/vendor/lib/CydiaSubstrate.framework/CydiaSubstrate` must be a real (stub) dylib. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
 
 ## ⚠️ Token safety
 
