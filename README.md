@@ -8,6 +8,13 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 5 and iOS 6.
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes safe Pinterest web page requests to HTTPS, sends a compatible browser User-Agent, and leaves API paths, POST bodies, OAuth and authorized requests untouched.
 
+## watint3rest 1.0.4
+
+- Removes the `NSURLConnection` hooks and request copying that were still present in 1.0.3.
+- Only hooks `NSMutableURLRequest` URL and User-Agent setters.
+- Skips API, `/resource/`, `/v3/`, `/secure/`, `/api/`, `/oauth`, `/login`, `/signup` and `/register` paths.
+- Leaves non-GET/HEAD, body-bearing and authorized requests untouched.
+
 ## watint3rest 1.0.3
 - Narrowed the tweak after login crashes on 1.0.2. It now only adjusts safe Pinterest web GET/HEAD requests.
 - Leaves `api.pinterest.com`, `/resource/`, `/v3/`, `/secure/`, `/api/` and `/oauth` paths untouched.
@@ -22,6 +29,12 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - Sends an iPhone Safari User-Agent for web content.
 - Leaves `api.pinterest.com` requests alone so the app's OAuth signature and login/signup flow stay valid.
 - Kept the shared cookie store on `Always`; this was removed in 1.0.3.
+
+## FutiOS 1.6.3
+
+- Stops FutiOS from handling the server-trust challenge on iOS 5 at all; `NSURLConnection` now uses its own default TLS validation there. This avoids the custom `useCredential`/default-handling path that crashed on iOS 5.
+- iOS 6 keeps the bundled-root plus system-root fallback.
+- Requires user-installed root profiles on iOS 5 if the system trust store lacks a root.
 
 ## FutiOS 1.6.2
 

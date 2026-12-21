@@ -25,11 +25,18 @@ static BOOL PinterestAPIPath(NSURL *url) {
            [path hasPrefix:@"/v3/"] ||
            [path hasPrefix:@"/secure/"] ||
            [path hasPrefix:@"/api/"] ||
-           [path hasPrefix:@"/oauth"];
+           [path hasPrefix:@"/oauth"] ||
+           [path hasPrefix:@"/login"] ||
+           [path hasPrefix:@"/signup"] ||
+           [path hasPrefix:@"/register"];
 }
 
-static BOOL PinterestRequestIsSafeToAdjust(NSURLRequest *request) {
-    if (!PinterestHost(request.URL) || PinterestAPIHost(request.URL) || PinterestAPIPath(request.URL)) {
+static BOOL PinterestURLIsWeb(NSURL *url) {
+    return PinterestHost(url) && !PinterestAPIHost(url) && !PinterestAPIPath(url);
+}
+
+static BOOL PinterestRequestIsWebGET(NSURLRequest *request) {
+    if (!PinterestURLIsWeb(request.URL)) {
         return NO;
     }
     NSString *method = request.HTTPMethod.uppercaseString;
@@ -46,7 +53,7 @@ static BOOL PinterestRequestIsSafeToAdjust(NSURLRequest *request) {
 }
 
 static NSURL *PinterestHTTPSURL(NSURL *url) {
-    if (!PinterestHost(url) || ![url.scheme.lowercaseString isEqualToString:@"http"]) {
+    if (!PinterestURLIsWeb(url) || ![url.scheme.lowercaseString isEqualToString:@"http"]) {
         return url;
     }
     NSString *absolute = url.absoluteString;
@@ -56,64 +63,24 @@ static NSURL *PinterestHTTPSURL(NSURL *url) {
     return [NSURL URLWithString:[@"https://" stringByAppendingString:[absolute substringFromIndex:7]]];
 }
 
-static void PinterestApplyHeaders(NSMutableURLRequest *request) {
-    if (!PinterestRequestIsSafeToAdjust(request)) {
-        return;
-    }
-    [request setValue:kPinterestUserAgent forHTTPHeaderField:@"User-Agent"];
-}
-
-static NSURLRequest *PinterestAdjustedRequest(NSURLRequest *request) {
-    if (!PinterestRequestIsSafeToAdjust(request)) {
-        return request;
-    }
-    @try {
-        NSMutableURLRequest *adjusted = [request mutableCopy];
-        NSURL *httpsURL = PinterestHTTPSURL(adjusted.URL);
-        if (httpsURL) {
-            adjusted.URL = httpsURL;
-        }
-        PinterestApplyHeaders(adjusted);
-        NSLog(@"[wat3ruse] adjusted %@ %@", adjusted.HTTPMethod, adjusted.URL.absoluteString);
-        return adjusted;
-    } @catch (NSException *exception) {
-        NSLog(@"[wat3ruse] request adjustment failed: %@", exception);
-        return request;
-    }
-}
-
 %group PinterestFix
 
 %hook NSMutableURLRequest
+- (void)setURL:(NSURL *)URL {
+    NSURL *httpsURL = PinterestHTTPSURL(URL);
+    if (httpsURL != URL) {
+        NSLog(@"[wat3ruse] URL %@ -> %@", URL.absoluteString, httpsURL.absoluteString);
+    }
+    %orig(httpsURL);
+}
+
 - (void)setValue:(NSString *)value forHTTPHeaderField:(NSString *)field {
     if (field.length > 0 &&
         [field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame &&
-        PinterestRequestIsSafeToAdjust(self)) {
+        PinterestRequestIsWebGET(self)) {
         value = kPinterestUserAgent;
     }
     %orig(value, field);
-}
-%end
-
-%hook NSURLConnection
-+ (NSURLConnection *)connectionWithRequest:(NSURLRequest *)request delegate:(id)delegate {
-    return %orig(PinterestAdjustedRequest(request), delegate);
-}
-
-+ (NSData *)sendSynchronousRequest:(NSURLRequest *)request
-                 returningResponse:(NSURLResponse **)response
-                             error:(NSError **)error {
-    return %orig(PinterestAdjustedRequest(request), response, error);
-}
-
-- (id)initWithRequest:(NSURLRequest *)request delegate:(id)delegate {
-    return %orig(PinterestAdjustedRequest(request), delegate);
-}
-
-- (id)initWithRequest:(NSURLRequest *)request
-             delegate:(id)delegate
-     startImmediately:(BOOL)startImmediately {
-    return %orig(PinterestAdjustedRequest(request), delegate, startImmediately);
 }
 %end
 
@@ -121,5 +88,5 @@ static NSURLRequest *PinterestAdjustedRequest(NSURLRequest *request) {
 
 %ctor {
     %init(PinterestFix);
-    NSLog(@"[wat3ruse] Pinterest iOS 6 fix 1.0.3 loaded");
+    NSLog(@"[wat3ruse] Pinterest iOS 6 fix 1.0.4 loaded");
 }

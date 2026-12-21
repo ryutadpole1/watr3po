@@ -1,6 +1,5 @@
 #import "FTHTTP.h"
 #import <Security/Security.h>
-#import <UIKit/UIKit.h>
 
 static NSMutableSet *FTActiveConnections = nil;
 
@@ -8,7 +7,7 @@ static BOOL FTIsIOS5OrEarlier(void) {
     static BOOL isIOS5 = NO;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        isIOS5 = [[[UIDevice currentDevice] systemVersion] floatValue] < 6.0;
+        isIOS5 = NSFoundationVersionNumber < 900.0;
     });
     return isIOS5;
 }
@@ -90,6 +89,14 @@ static NSArray *FTAnchorCertificatesForHost(NSString *host) {
     }
 }
 
+- (BOOL)respondsToSelector:(SEL)aSelector {
+    if (FTIsIOS5OrEarlier() &&
+        aSelector == @selector(connection:willSendRequestForAuthenticationChallenge:)) {
+        return NO;
+    }
+    return [super respondsToSelector:aSelector];
+}
+
 - (void)connection:(NSURLConnection *)connection willSendRequestForAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
     if ([challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust]) {
         SecTrustRef trust = challenge.protectionSpace.serverTrust;
@@ -97,19 +104,9 @@ static NSArray *FTAnchorCertificatesForHost(NSString *host) {
         SecTrustResultType result = kSecTrustResultInvalid;
         OSStatus status = errSecParam;
 
-        if (trust && FTIsIOS5OrEarlier()) {
-            // iOS 5 is sensitive to custom anchor arrays. Let its system trust store
-            // (including installed root profiles) validate the chain first.
-            status = SecTrustEvaluate(trust, &result);
-            NSLog(@"[FutiOS] TLS %@ system status=%d result=%d", host, (int)status, (int)result);
-            if (status == errSecSuccess &&
-                (result == kSecTrustResultProceed || result == kSecTrustResultUnspecified)) {
-                NSURLCredential *credential = [NSURLCredential credentialForTrust:trust];
-                if (credential) {
-                    [challenge.sender useCredential:credential forAuthenticationChallenge:challenge];
-                    return;
-                }
-            }
+        if (FTIsIOS5OrEarlier()) {
+            // NSURLConnection should use its default trust handling on iOS 5
+            // because respondsToSelector: hides this delegate method there.
             [challenge.sender cancelAuthenticationChallenge:challenge];
             return;
         }

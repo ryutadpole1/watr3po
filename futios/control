@@ -1,8 +1,8 @@
 Package: com.wat3ruse.futios
 Name: FutiOS
-Version: 1.6.2
+Version: 1.6.3
 Architecture: iphoneos-arm
-Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, transfers, trophies, news, TV, club and nation profiles and club-following client for iOS 5 and iOS 6. 1.6.2 fixes TLS trust fallback on emulators and devices with user-installed root profiles.
+Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, transfers, trophies, news, TV, club and nation profiles and club-following client for iOS 5 and iOS 6. 1.6.3 fixes TLS trust fallback on emulators and devices with user-installed root profiles.
 Depends: firmware (>= 5.0)
 Section: Utilities
 Maintainer: ryutadpole1

@@ -298,6 +298,21 @@ Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, t
 Author: ryutadpole1
 Name: FutiOS
 
+Package: com.wat3ruse.futios
+Version: 1.6.3
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: firmware (>= 5.0)
+Filename: debs/com.wat3ruse.futios_1.6.3_iphoneos-arm.deb
+Size: 594326
+MD5sum: 6fe559296dfe6ca23702dd1d7fb57c38
+SHA1: 738fccdcaf3a3f1e2d4b739cbc9eb0ab2599fb5a
+SHA256: 7251ca4ee2c560c515f7c740272c224eb6d95d7213ee9be2961ac981760aed53
+Section: Utilities
+Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, transfers, trophies, news, TV, club and nation profiles and club-following client for iOS 5 and iOS 6. 1.6.3 fixes TLS trust fallback on emulators and devices with user-installed root profiles.
+Author: ryutadpole1
+Name: FutiOS
+
 Package: com.wat3ruse.pinteresti6fix
 Version: 1.0.1
 Architecture: iphoneos-arm
@@ -340,6 +355,21 @@ SHA1: ef14fe76a7c08e46cd07931eaeb3f0679210c35a
 SHA256: 453f7601fe8ece5bb15e1c4c9cad22fd41741948e594e56f593fb5403259bc43
 Section: Tweaks
 Description: watint3rest fixes Pinterest on iOS 6 by normalizing safe Pinterest web page requests to HTTPS and sending a compatible browser User-Agent. It leaves API paths, POST bodies, OAuth and authorized requests untouched, and no longer changes the shared cookie policy.
+Author: ryutadpole1
+Name: watint3rest
+
+Package: com.wat3ruse.pinteresti6fix
+Version: 1.0.4
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Filename: debs/com.wat3ruse.pinteresti6fix_1.0.4_iphoneos-arm.deb
+Size: 4716
+MD5sum: e911a0b62b1c5a1564ac24944d856ff3
+SHA1: 92b54da71c8a283d9f1aa72948709f2ee72d37d3
+SHA256: c29bf29f42eca9e6acf52acc08cb4f8d403aed535e26c725ea39f12ed02a2b05
+Section: Tweaks
+Description: watint3rest fixes Pinterest on iOS 6 by normalizing safe Pinterest web page requests to HTTPS and sending a compatible browser User-Agent. 1.0.4 removes the NSURLConnection hooks and request copying; API, login, signup, OAuth, POST and authorized requests are left untouched.
 Author: ryutadpole1
 Name: watint3rest
 
