@@ -448,6 +448,12 @@
         if (scorer.length == 0) {
             continue;
         }
+        if (scorer.length > 16) {
+            NSArray *words = [scorer componentsSeparatedByString:@" "];
+            if (words.count > 1 && [[words lastObject] length] > 1) {
+                scorer = [words lastObject];
+            }
+        }
 
         id teamObject = event[@"team"];
         NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
