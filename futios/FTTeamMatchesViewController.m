@@ -56,7 +56,10 @@
 }
 
 - (NSString *)scheduleSlug {
-    NSString *slug = self.club[@"slug"];
+    NSString *slug = self.club[@"leagueAbbrev"];
+    if (![slug isKindOfClass:[NSString class]] || slug.length == 0) {
+        slug = self.club[@"slug"];
+    }
     if ([self.club[@"isNation"] boolValue] || [FTMatch isNationSlug:slug]) {
         return @"all";
     }

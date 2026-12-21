@@ -24,7 +24,10 @@
         _team = team;
         _standings = @[];
         _nation = [team[@"isNation"] boolValue] || [FTMatch isNationSlug:team[@"slug"]];
-        NSString *slug = team[@"slug"];
+        NSString *slug = team[@"leagueAbbrev"];
+        if (![slug isKindOfClass:[NSString class]] || slug.length == 0) {
+            slug = team[@"slug"];
+        }
         if (![slug isKindOfClass:[NSString class]] || slug.length == 0 || [slug isEqualToString:@"all"]) {
             slug = _nation ? @"fifa.world" : @"eng.1";
         }

@@ -25,7 +25,10 @@
 }
 
 - (NSString *)dataSlug {
-    NSString *slug = self.team[@"slug"];
+    NSString *slug = self.team[@"leagueAbbrev"];
+    if (![slug isKindOfClass:[NSString class]] || slug.length == 0) {
+        slug = self.team[@"slug"];
+    }
     if (![slug isKindOfClass:[NSString class]] || slug.length == 0 || [slug isEqualToString:@"all"]) {
         return ([self.team[@"isNation"] boolValue] || [FTMatch isNationSlug:slug]) ? @"fifa.world" : @"all";
     }

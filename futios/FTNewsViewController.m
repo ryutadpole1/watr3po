@@ -16,7 +16,10 @@
     if (self) {
         id teamId = team[@"id"];
         _teamId = [teamId isKindOfClass:[NSString class]] ? teamId : [teamId description];
-        NSString *slug = team[@"slug"];
+        NSString *slug = team[@"leagueAbbrev"];
+        if (![slug isKindOfClass:[NSString class]] || slug.length == 0) {
+            slug = team[@"slug"];
+        }
         if (![slug isKindOfClass:[NSString class]] || slug.length == 0 || [slug isEqualToString:@"all"]) {
             slug = @"fifa.world";
         }

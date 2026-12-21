@@ -35,6 +35,27 @@
     }];
 }
 
+- (void)getJSONAny:(NSString *)urlString completion:(FTJSONCompletion)completion {
+    NSURL *url = [NSURL URLWithString:urlString];
+    if (!url) {
+        completion(nil, [NSError errorWithDomain:@"FutiOS" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"Invalid URL."}]);
+        return;
+    }
+    [FTHTTP getURL:url completion:^(NSData *data, NSError *error) {
+        if (error) {
+            completion(nil, error);
+            return;
+        }
+        NSError *jsonError = nil;
+        id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:&jsonError];
+        if (!json) {
+            completion(nil, jsonError ?: [NSError errorWithDomain:@"FutiOS" code:-2 userInfo:@{NSLocalizedDescriptionKey: @"Could not read the response."}]);
+            return;
+        }
+        completion(json, nil);
+    }];
+}
+
 - (void)fetchScoreboardForDate:(NSString *)date completion:(FTJSONCompletion)completion {
     NSString *url = [NSString stringWithFormat:@"https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=%@", date];
     [self getJSON:url completion:completion];
@@ -85,6 +106,74 @@
 - (void)fetchTeamStatisticsForTeam:(NSString *)teamId league:(NSString *)slug season:(NSInteger)season completion:(FTJSONCompletion)completion {
     NSString *url = [NSString stringWithFormat:@"https://sports.core.api.espn.com/v2/sports/soccer/leagues/%@/seasons/%ld/types/1/teams/%@/statistics", slug, (long)season, teamId];
     [self getJSON:url completion:completion];
+}
+
+- (void)fetchTeamTransactionsForTeam:(NSString *)teamId league:(NSString *)slug season:(NSInteger)season completion:(FTJSONCompletion)completion {
+    NSString *url = [NSString stringWithFormat:@"https://site.api.espn.com/apis/site/v2/sports/soccer/%@/transactions?team=%@&season=%ld", slug, teamId, (long)season];
+    [self getJSON:url completion:completion];
+}
+
+- (NSDictionary *)sofaTeamInObject:(id)object name:(NSString *)name {
+    if ([object isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *dictionary = object;
+        NSDictionary *entity = [dictionary[@"entity"] isKindOfClass:[NSDictionary class]] ? dictionary[@"entity"] : nil;
+        NSString *type = dictionary[@"type"];
+        if (entity && (![type isKindOfClass:[NSString class]] || [type isEqualToString:@"team"])) {
+            NSString *entityName = entity[@"name"];
+            if ([entityName isKindOfClass:[NSString class]] && [FTMatch name:entityName matchesName:name] && entity[@"id"]) {
+                return entity;
+            }
+        }
+        for (id value in [dictionary allValues]) {
+            NSDictionary *found = [self sofaTeamInObject:value name:name];
+            if (found) {
+                return found;
+            }
+        }
+    } else if ([object isKindOfClass:[NSArray class]]) {
+        for (id value in object) {
+            NSDictionary *found = [self sofaTeamInObject:value name:name];
+            if (found) {
+                return found;
+            }
+        }
+    }
+    return nil;
+}
+
+- (void)fetchSofaTeamForName:(NSString *)name completion:(FTJSONCompletion)completion {
+    NSString *escaped = [name stringByAddingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+    NSString *url = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/search/all?q=%@", escaped];
+    [self getJSON:url completion:^(id json, NSError *error) {
+        if (error) {
+            completion(nil, error);
+            return;
+        }
+        NSDictionary *team = [self sofaTeamInObject:json name:name];
+        if (!team) {
+            completion(nil, [NSError errorWithDomain:@"FutiOS" code:-3 userInfo:@{NSLocalizedDescriptionKey: @"SofaScore could not find this team."}]);
+            return;
+        }
+        completion(team, nil);
+    }];
+}
+
+- (void)fetchSofaTeamTrophiesForId:(NSString *)teamId completion:(FTJSONCompletion)completion {
+    NSString *url = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/team/%@/trophies", teamId];
+    [self getJSONAny:url completion:^(id json, NSError *error) {
+        if (!error) {
+            completion(json, nil);
+            return;
+        }
+        NSString *teamURL = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/team/%@", teamId];
+        [self getJSONAny:teamURL completion:^(id teamJSON, NSError *teamError) {
+            if (!teamError && [teamJSON isKindOfClass:[NSDictionary class]]) {
+                completion(teamJSON, nil);
+                return;
+            }
+            completion(nil, error);
+        }];
+    }];
 }
 
 - (void)fetchPlayerResource:(NSString *)resource athleteId:(NSString *)athleteId completion:(FTJSONCompletion)completion {

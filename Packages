@@ -214,12 +214,27 @@ Architecture: iphoneos-arm
 Maintainer: ryutadpole1
 Depends: firmware (>= 6.0)
 Filename: debs/com.wat3ruse.futios_1.5.6_iphoneos-arm.deb
-Size: 585592
-MD5sum: 481fa85001a309126c0b9e3f150408b6
-SHA1: 148e81c5b7234504ab399f03c279eef8fc3e3b5e
-SHA256: 4837cdcf13030a8f86edc6d5b4eb7f6f0cb2e856237a2ad9bde6958ca980b5b4
+Size: 590870
+MD5sum: 3910ed577d49cf1b869fce8909a3346e
+SHA1: b54ca0d2d7aac4e5c0131632be1b29c224337c26
+SHA256: 98a3ae21a92f8221490efc44a2ba04dbd1b9db8a10b8d921bdad58181c905dd2
 Section: Utilities
 Description: FutiOS is an ESPN football scores, tables, lineups, news, TV, club and nation profiles and club-following client for iOS 6.
+Author: ryutadpole1
+Name: FutiOS
+
+Package: com.wat3ruse.futios
+Version: 1.5.7
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: firmware (>= 6.0)
+Filename: debs/com.wat3ruse.futios_1.5.7_iphoneos-arm.deb
+Size: 590850
+MD5sum: 76d2da2e6b981d0463ab4753512f6bb8
+SHA1: 410fa39b75f23b3a994df76b4588e969afba75ed
+SHA256: e15ab471be643f378e9bff2fa4af383fd4421462e564f4341ccf53a46357d85a
+Section: Utilities
+Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, transfers, trophies, news, TV, club and nation profiles and club-following client for iOS 6.
 Author: ryutadpole1
 Name: FutiOS
 

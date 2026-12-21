@@ -1,7 +1,7 @@
 #import "FTTeamTransfersViewController.h"
+#import "FTClient.h"
 #import "FTTheme.h"
 #import "FTMatch.h"
-#import "FTWiki.h"
 
 @interface FTTeamTransfersViewController ()
 @property (nonatomic, strong) NSDictionary *team;
@@ -51,6 +51,19 @@
     self.tableView.backgroundView = label;
 }
 
+- (NSString *)teamId {
+    id value = self.team[@"id"];
+    return [value isKindOfClass:[NSString class]] ? value : [value description];
+}
+
+- (NSString *)leagueSlug {
+    NSString *slug = self.team[@"leagueAbbrev"];
+    if (![slug isKindOfClass:[NSString class]] || slug.length == 0) {
+        slug = self.team[@"slug"];
+    }
+    return [slug isKindOfClass:[NSString class]] ? slug : @"eng.1";
+}
+
 - (void)load {
     if (self.loading) {
         [self.refreshControl endRefreshing];
@@ -62,126 +75,92 @@
         return;
     }
     self.loading = YES;
-    NSInteger year = [self seasonStart];
-    self.seasonTitle = [NSString stringWithFormat:@"%ld/%02ld", (long)year, (long)((year + 1) % 100)];
-    NSString *name = self.team[@"displayName"] ?: self.team[@"name"] ?: @"";
-    NSString *query = [NSString stringWithFormat:@"%ld–%ld %@ season", (long)year, (long)(year + 1), name];
+    [self showMessage:@"Loading transfers…"];
+    [self.tableView reloadData];
+    [self loadSeason:[self seasonStart] remaining:3];
+}
 
-    [FTWiki searchPage:query completion:^(NSString *pageTitle, NSError *error) {
-        if (pageTitle.length == 0) {
-            NSString *fallback = [NSString stringWithFormat:@"%ld-%ld %@ season", (long)year, (long)(year + 1), name];
-            [FTWiki searchPage:fallback completion:^(NSString *fallbackTitle, NSError *fallbackError) {
-                if (fallbackTitle.length == 0) {
-                    self.loading = NO;
-                    [self.refreshControl endRefreshing];
-                    [self showMessage:@"No transfer data available."];
-                    [self.tableView reloadData];
-                    return;
-                }
-                [self loadPage:fallbackTitle];
-            }];
+- (void)loadSeason:(NSInteger)year remaining:(NSInteger)remaining {
+    [[FTClient sharedClient] fetchTeamTransactionsForTeam:[self teamId] league:[self leagueSlug] season:year completion:^(id json, NSError *error) {
+        if (error) {
+            self.loading = NO;
+            [self.refreshControl endRefreshing];
+            [self showMessage:[NSString stringWithFormat:@"ESPN transfers unavailable: %@", error.localizedDescription]];
+            [self.tableView reloadData];
             return;
         }
-        [self loadPage:pageTitle];
+        NSDictionary *response = [json isKindOfClass:[NSDictionary class]] ? json : @{};
+        NSDictionary *transactions = [response[@"transactions"] isKindOfClass:[NSDictionary class]] ? response[@"transactions"] : @{};
+        NSArray *incoming = [transactions[@"in"] isKindOfClass:[NSArray class]] ? transactions[@"in"] : @[];
+        NSArray *outgoing = [transactions[@"out"] isKindOfClass:[NSArray class]] ? transactions[@"out"] : @[];
+        if (incoming.count == 0 && outgoing.count == 0 && remaining > 1) {
+            [self loadSeason:year - 1 remaining:remaining - 1];
+            return;
+        }
+        [self finishWithIncoming:incoming outgoing:outgoing year:year];
     }];
 }
 
-- (void)loadPage:(NSString *)pageTitle {
-    [FTWiki sectionsForPage:pageTitle completion:^(NSArray *sections, NSError *error) {
-        NSMutableArray *specific = [NSMutableArray array];
-        NSMutableArray *generic = [NSMutableArray array];
-        for (NSDictionary *section in sections) {
-            if (![section isKindOfClass:[NSDictionary class]]) {
-                continue;
-            }
-            NSString *line = section[@"line"];
-            if (![line isKindOfClass:[NSString class]]) {
-                continue;
-            }
-            NSString *lower = [line lowercaseString];
-            if ([lower rangeOfString:@"transfer"].location == NSNotFound) {
-                continue;
-            }
-            NSDictionary *entry = @{@"index": section[@"index"] ?: @0};
-            if ([lower rangeOfString:@"transfers in"].location != NSNotFound) {
-                [specific addObject:@{@"index": entry[@"index"], @"direction": @"IN"}];
-            } else if ([lower rangeOfString:@"transfers out"].location != NSNotFound) {
-                [specific addObject:@{@"index": entry[@"index"], @"direction": @"OUT"}];
-            } else {
-                NSString *direction = [lower rangeOfString:@"out"].location != NSNotFound ? @"OUT" : @"IN";
-                [generic addObject:@{@"index": entry[@"index"], @"direction": direction}];
-            }
-        }
-        NSArray *wanted = specific.count > 0 ? specific : generic;
+- (NSString *)dateText:(NSString *)value {
+    if (![value isKindOfClass:[NSString class]] || value.length < 10) {
+        return value ?: @"";
+    }
+    return [value substringToIndex:10];
+}
 
-        if (wanted.count == 0) {
-            self.loading = NO;
-            [self.refreshControl endRefreshing];
-            [self showMessage:@"No transfer data available for this season."];
-            [self.tableView reloadData];
-            return;
+- (NSArray *)rowsFromItems:(NSArray *)items direction:(NSString *)direction {
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSDictionary *item in items) {
+        if (![item isKindOfClass:[NSDictionary class]]) {
+            continue;
         }
-
-        dispatch_group_t group = dispatch_group_create();
-        NSMutableArray *found = [NSMutableArray array];
-        for (NSDictionary *section in wanted) {
-            dispatch_group_enter(group);
-            NSInteger index = [section[@"index"] integerValue];
-            NSString *direction = section[@"direction"];
-            [FTWiki wikitextForPage:pageTitle section:index completion:^(NSString *wikitext, NSError *sectionError) {
-                if (wikitext.length > 0) {
-                    NSArray *rows = [FTWiki tableRowsFromWikitext:wikitext];
-                    for (NSArray *cells in rows) {
-                        if (cells.count < 5) {
-                            continue;
-                        }
-                        NSString *player = cells[3];
-                        if (player.length == 0 || [[player lowercaseString] rangeOfString:@"player"].location != NSNotFound) {
-                            continue;
-                        }
-                        NSString *club = cells[4];
-                        NSString *fee = cells.count > 5 ? cells[5] : @"";
-                        NSString *date = cells[0];
-                        [found addObject:@{
-                            @"direction": direction,
-                            @"player": player,
-                            @"club": club,
-                            @"fee": fee,
-                            @"date": date
-                        }];
-                    }
-                }
-                dispatch_group_leave(group);
-            }];
+        NSDictionary *athlete = [item[@"athlete"] isKindOfClass:[NSDictionary class]] ? item[@"athlete"] : @{};
+        NSString *player = athlete[@"displayName"] ?: athlete[@"fullName"] ?: @"";
+        if (![player isKindOfClass:[NSString class]] || player.length == 0) {
+            continue;
         }
-        dispatch_group_notify(group, dispatch_get_main_queue(), ^{
-            self.loading = NO;
-            [self.refreshControl endRefreshing];
-            NSMutableArray *incoming = [NSMutableArray array];
-            NSMutableArray *outgoing = [NSMutableArray array];
-            for (NSDictionary *transfer in found) {
-                if ([transfer[@"direction"] isEqualToString:@"OUT"]) {
-                    [outgoing addObject:transfer];
-                } else {
-                    [incoming addObject:transfer];
-                }
-            }
-            NSMutableArray *items = [NSMutableArray array];
-            if (incoming.count) {
-                [items addObject:@{@"title": @"IN", @"rows": incoming}];
-            }
-            if (outgoing.count) {
-                [items addObject:@{@"title": @"OUT", @"rows": outgoing}];
-            }
-            self.transfers = items;
-            if (items.count == 0) {
-                [self showMessage:@"No transfer data available for this season."];
-            } else {
-                self.tableView.backgroundView = nil;
-            }
-            [self.tableView reloadData];
-        });
+        NSDictionary *from = [item[@"from"] isKindOfClass:[NSDictionary class]] ? item[@"from"] : @{};
+        NSDictionary *to = [item[@"to"] isKindOfClass:[NSDictionary class]] ? item[@"to"] : @{};
+        NSString *club = [direction isEqualToString:@"IN"] ? from[@"displayName"] : to[@"displayName"];
+        NSString *fee = item[@"displayAmount"];
+        if (![fee isKindOfClass:[NSString class]] || fee.length == 0) {
+            fee = item[@"type"] ?: @"";
+        }
+        [rows addObject:@{
+            @"direction": direction,
+            @"player": player,
+            @"club": [club isKindOfClass:[NSString class]] ? club : @"",
+            @"fee": fee,
+            @"date": [self dateText:item[@"date"]]
+        }];
+    }
+    [rows sortUsingComparator:^NSComparisonResult(NSDictionary *left, NSDictionary *right) {
+        return [right[@"date"] compare:left[@"date"]];
     }];
+    return rows;
+}
+
+- (void)finishWithIncoming:(NSArray *)incoming outgoing:(NSArray *)outgoing year:(NSInteger)year {
+    self.loading = NO;
+    [self.refreshControl endRefreshing];
+    self.seasonTitle = [NSString stringWithFormat:@"%ld/%02ld", (long)year, (long)((year + 1) % 100)];
+
+    NSMutableArray *sections = [NSMutableArray array];
+    NSArray *incomingRows = [self rowsFromItems:incoming direction:@"IN"];
+    NSArray *outgoingRows = [self rowsFromItems:outgoing direction:@"OUT"];
+    if (incomingRows.count) {
+        [sections addObject:@{@"title": @"IN", @"rows": incomingRows}];
+    }
+    if (outgoingRows.count) {
+        [sections addObject:@{@"title": @"OUT", @"rows": outgoingRows}];
+    }
+    self.transfers = sections;
+    if (sections.count == 0) {
+        [self showMessage:@"No transfer data available."];
+    } else {
+        self.tableView.backgroundView = nil;
+    }
+    [self.tableView reloadData];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {

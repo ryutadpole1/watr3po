@@ -22,7 +22,10 @@
 }
 
 - (NSString *)dataSlug {
-    NSString *slug = self.team[@"slug"];
+    NSString *slug = self.team[@"leagueAbbrev"];
+    if (![slug isKindOfClass:[NSString class]] || slug.length == 0) {
+        slug = self.team[@"slug"];
+    }
     if (![slug isKindOfClass:[NSString class]] || slug.length == 0 || [slug isEqualToString:@"all"]) {
         return [self.team[@"isNation"] boolValue] ? @"fifa.world" : @"all";
     }
@@ -58,7 +61,14 @@
     dispatch_group_enter(group);
     [[FTClient sharedClient] fetchTeamForTeam:teamId league:slug completion:^(id json, NSError *error) {
         if ([json isKindOfClass:[NSDictionary class]] && [json[@"team"] isKindOfClass:[NSDictionary class]]) {
-            self.team = json[@"team"];
+            NSMutableDictionary *team = [json[@"team"] mutableCopy];
+            if (self.team[@"isNation"]) {
+                team[@"isNation"] = self.team[@"isNation"];
+            }
+            if (self.team[@"slug"]) {
+                team[@"slug"] = self.team[@"slug"];
+            }
+            self.team = team;
         }
         dispatch_group_leave(group);
     }];

@@ -3,11 +3,13 @@
 
 static NSMutableSet *FTActiveConnections = nil;
 
-static NSArray *FTAnchorCertificates(void) {
-    static NSArray *anchors = nil;
+static NSArray *FTAnchorCertificatesForHost(NSString *host) {
+    static NSArray *allAnchors = nil;
+    static NSArray *wikipediaAnchors = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         NSMutableArray *certs = [NSMutableArray array];
+        SecCertificateRef x1 = NULL;
         for (NSString *name in @[@"isrg-root-yr", @"isrg-root-x1", @"isrg-root-x2", @"isrg-root-ye", @"usertrust-rsa", @"starfield-g2", @"gts-root-r4", @"globalsign-root-ca"]) {
             NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"cer"];
             NSData *data = path ? [NSData dataWithContentsOfFile:path] : nil;
@@ -17,12 +19,19 @@ static NSArray *FTAnchorCertificates(void) {
             SecCertificateRef cert = SecCertificateCreateWithData(NULL, (__bridge CFDataRef)data);
             if (cert) {
                 [certs addObject:(__bridge id)cert];
+                if ([name isEqualToString:@"isrg-root-x1"]) {
+                    x1 = (SecCertificateRef)CFRetain(cert);
+                }
                 CFRelease(cert);
             }
         }
-        anchors = [certs copy];
+        allAnchors = [certs copy];
+        wikipediaAnchors = x1 ? @[(__bridge id)x1] : allAnchors;
+        if (x1) {
+            CFRelease(x1);
+        }
     });
-    return anchors;
+    return [host hasSuffix:@"wikipedia.org"] ? wikipediaAnchors : allAnchors;
 }
 
 @interface FTHTTP ()
@@ -74,7 +83,8 @@ static NSArray *FTAnchorCertificates(void) {
 - (void)connection:(NSURLConnection *)connection willSendRequestForAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
     if ([challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust]) {
         SecTrustRef trust = challenge.protectionSpace.serverTrust;
-        NSArray *anchors = FTAnchorCertificates();
+        NSString *host = challenge.protectionSpace.host ?: @"";
+        NSArray *anchors = FTAnchorCertificatesForHost(host);
         if (trust && anchors.count > 0) {
             SecTrustSetAnchorCertificates(trust, (__bridge CFArrayRef)anchors);
             SecTrustSetAnchorCertificatesOnly(trust, true);
@@ -87,6 +97,10 @@ static NSArray *FTAnchorCertificates(void) {
                      forAuthenticationChallenge:challenge];
                 return;
             }
+        }
+        if ([host hasSuffix:@"wikipedia.org"]) {
+            [challenge.sender performDefaultHandlingForAuthenticationChallenge:challenge];
+            return;
         }
         [challenge.sender cancelAuthenticationChallenge:challenge];
         return;

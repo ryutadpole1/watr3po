@@ -5,8 +5,14 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 ## Packages
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
-- **FutiOS** (`com.wat3ruse.futios`) — ESPN football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles with SofaScore photos, goal events, news, TV listings and club following for iOS 6.
+- **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 6.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
+
+## FutiOS 1.5.7
+
+- Club transfers now come from ESPN's soccer transactions feed. The app tries the current season first, then the previous two seasons, so the latest available window is shown.
+- Club and nation trophies now come from SofaScore's team trophy data instead of Wikipedia.
+- Removed the Wikipedia scraping path for transfers and trophies; the screens now show clear ESPN or SofaScore error messages instead of silently failing.
 
 ## FutiOS 1.5.6
 

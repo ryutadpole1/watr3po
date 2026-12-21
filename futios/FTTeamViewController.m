@@ -131,7 +131,10 @@
 }
 
 - (NSString *)dataSlug {
-    NSString *slug = self.club[@"slug"];
+    NSString *slug = self.club[@"leagueAbbrev"];
+    if (![slug isKindOfClass:[NSString class]] || slug.length == 0) {
+        slug = self.club[@"slug"];
+    }
     if (![slug isKindOfClass:[NSString class]] || slug.length == 0 || [slug isEqualToString:@"all"]) {
         return ([self.club[@"isNation"] boolValue] || [FTMatch isNationSlug:slug]) ? @"fifa.world" : @"all";
     }
@@ -151,7 +154,9 @@
         self.loading = NO;
         if ([json isKindOfClass:[NSDictionary class]] && [json[@"team"] isKindOfClass:[NSDictionary class]]) {
             NSMutableDictionary *merged = [self.club mutableCopy];
-            [merged addEntriesFromDictionary:json[@"team"]];
+            NSMutableDictionary *team = [json[@"team"] mutableCopy];
+            [team removeObjectForKey:@"slug"];
+            [merged addEntriesFromDictionary:team];
             self.club = merged;
             self.title = self.club[@"displayName"] ?: self.club[@"name"] ?: @"Club";
             [self updateHeader];
