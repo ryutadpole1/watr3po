@@ -8,8 +8,9 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN football scores, league tables, FotMob-style lineups, player profiles with SofaScore photos, goal events, news, TV listings and club following for iOS 6.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
 
-## FutiOS 1.5.2
+## FutiOS 1.5.3
 
+- Restores the iOS 6.1 SDK and cctools linker used by 1.5.1. This fixes the launch crash in 1.5.2.
 - Match pages show the home club crest on the left and the away club crest on the right, with both club names underneath.
 - The score sits in the middle, and each club's goalscorers are listed under that club with the minute (penalties and own goals are marked).
 - The Scores tab has arrows and swipe navigation for going back a day. Older scores are fetched only when you go past yesterday.
@@ -70,11 +71,11 @@ make package FINALPACKAGE=1
 
 ### Linux
 
-`ld64.lld` cannot link armv7 Mach-O, so use the cctools `ld64` that ships with the Theos Linux toolchain. The build targets iOS 6.0 with the iOS 9.3 SDK (an SDK that still has armv7 slices):
+`ld64.lld` cannot link armv7 Mach-O, so use the cctools `ld64` that ships with the Theos Linux toolchain. The build targets iOS 6.0 with the iOS 6.1 SDK:
 
 ```
 # Theos toolchain provides clang and cctools ld64-609.
-# SDK: $THEOS/sdks/iPhoneOS9.3.sdk
+# SDK: $THEOS/sdks/iPhoneOS6.1.sdk
 cd screenrecorder
 ./build_linux.sh
 ```
@@ -86,7 +87,7 @@ cd futios
 ./build_linux.sh
 ```
 
-`build_linux.sh` builds the tweak and the app with `TARGET_STRIP=: TARGET_CODESIGN=`, signs both with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz; Theos' `make package` hangs in `fakeroot-sysv` here). The Makefiles select the 9.3 SDK and `LC_VERSION_MIN_IPHONEOS 6.0` on Linux. Theos' SDK is `.tbd`-only, so the build host needs symlink stubs for SDK dylibs that cctools ld64 follows as re-exports. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
+`build_linux.sh` builds the tweak and the app with `TARGET_STRIP=: TARGET_CODESIGN=`, signs both with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz; Theos' `make package` hangs in `fakeroot-sysv` here). The Makefiles select the 6.1 SDK, cctools `ld`, and `LC_VERSION_MIN_IPHONEOS 6.0` on Linux. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
 
 ## ⚠️ Token safety
 
