@@ -202,12 +202,13 @@
 }
 
 - (void)load {
-    if (self.match.leagueSlug.length == 0 || self.match.eventId.length == 0) {
+    if (self.match.eventId.length == 0) {
         [self.refreshControl endRefreshing];
         return;
     }
+    NSString *leagueSlug = self.match.leagueSlug.length ? self.match.leagueSlug : @"all";
     [[FTClient sharedClient] fetchSummaryForEvent:self.match.eventId
-                                           league:self.match.leagueSlug
+                                           league:leagueSlug
                                        completion:^(id json, NSError *error) {
         [self.refreshControl endRefreshing];
         if (error) {
@@ -632,7 +633,7 @@
                 @"athleteId": athleteId,
                 @"teamId": [team[@"id"] description] ?: @"",
                 @"teamName": teamName,
-                @"leagueSlug": self.match.leagueSlug ?: @"all",
+                @"leagueSlug": self.match.leagueSlug.length ? self.match.leagueSlug : @"all",
                 @"headshotURL": headshotURL ?: @"",
                 @"jersey": jersey,
                 @"position": position,
@@ -652,7 +653,7 @@
         [lineups addObject:@{
             @"name": teamName,
             @"id": [team[@"id"] description] ?: @"",
-            @"leagueSlug": self.match.leagueSlug ?: @"all",
+            @"leagueSlug": self.match.leagueSlug.length ? self.match.leagueSlug : @"all",
             @"formation": formation,
             @"starters": starters,
             @"subs": subs
