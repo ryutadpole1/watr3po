@@ -1,0 +1,108 @@
+#import "FTHTTP.h"
+#import <Security/Security.h>
+
+static NSMutableSet *FTActiveConnections = nil;
+
+static NSArray *FTAnchorCertificates(void) {
+    static NSArray *anchors = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSMutableArray *certs = [NSMutableArray array];
+        for (NSString *name in @[@"isrg-root-yr", @"isrg-root-x1"]) {
+            NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"cer"];
+            NSData *data = path ? [NSData dataWithContentsOfFile:path] : nil;
+            if (!data) {
+                continue;
+            }
+            SecCertificateRef cert = SecCertificateCreateWithData(NULL, (__bridge CFDataRef)data);
+            if (cert) {
+                [certs addObject:(__bridge id)cert];
+                CFRelease(cert);
+            }
+        }
+        anchors = [certs copy];
+    });
+    return anchors;
+}
+
+@interface FTHTTP ()
+@property (nonatomic, strong) NSURL *url;
+@property (nonatomic, strong) NSURLConnection *connection;
+@property (nonatomic, strong) NSMutableData *buffer;
+@property (nonatomic, copy) FTDataCompletion completion;
+@end
+
+@implementation FTHTTP
+
++ (void)initialize {
+    if (self == [FTHTTP class]) {
+        FTActiveConnections = [NSMutableSet set];
+    }
+}
+
++ (void)getURL:(NSURL *)url completion:(FTDataCompletion)completion {
+    FTHTTP *request = [[FTHTTP alloc] init];
+    request.url = url;
+    request.completion = completion;
+    [request start];
+}
+
+- (void)start {
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url
+                                                           cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                       timeoutInterval:20.0];
+    [request setValue:@"FutiOS/1.0 (iOS 6)" forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+
+    self.buffer = [NSMutableData data];
+    self.connection = [[NSURLConnection alloc] initWithRequest:request delegate:self startImmediately:NO];
+    [FTActiveConnections addObject:self];
+    [self.connection start];
+}
+
+- (void)finishWithData:(NSData *)data error:(NSError *)error {
+    [FTActiveConnections removeObject:self];
+    self.connection = nil;
+    FTDataCompletion completion = self.completion;
+    self.completion = nil;
+    if (completion) {
+        completion(data, error);
+    }
+}
+
+- (void)connection:(NSURLConnection *)connection willSendRequestForAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge {
+    if ([challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust]) {
+        SecTrustRef trust = challenge.protectionSpace.serverTrust;
+        NSArray *anchors = FTAnchorCertificates();
+        if (trust && anchors.count > 0) {
+            SecTrustSetAnchorCertificates(trust, (__bridge CFArrayRef)anchors);
+            SecTrustSetAnchorCertificatesOnly(trust, true);
+
+            SecTrustResultType result = kSecTrustResultInvalid;
+            OSStatus status = SecTrustEvaluate(trust, &result);
+            if (status == errSecSuccess &&
+                (result == kSecTrustResultProceed || result == kSecTrustResultUnspecified)) {
+                [challenge.sender useCredential:[NSURLCredential credentialForTrust:trust]
+                     forAuthenticationChallenge:challenge];
+                return;
+            }
+        }
+        [challenge.sender cancelAuthenticationChallenge:challenge];
+        return;
+    }
+    [challenge.sender performDefaultHandlingForAuthenticationChallenge:challenge];
+}
+
+- (void)connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
+    [self.buffer appendData:data];
+}
+
+- (void)connection:(NSURLConnection *)connection didFailWithError:(NSError *)error {
+    [self finishWithData:nil error:error];
+}
+
+- (void)connectionDidFinishLoading:(NSURLConnection *)connection {
+    [self finishWithData:self.buffer error:nil];
+}
+
+@end

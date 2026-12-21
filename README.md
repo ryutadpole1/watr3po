@@ -5,6 +5,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 ## Packages
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
+- **FutiOS** (`com.wat3ruse.futios`) — ESPN football scores, league tables and match details for iOS 6.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
 
 ## Structure
@@ -13,16 +14,18 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
   - `Tweak.x`, `WRScreenRecorder.{h,m}`, `WROverlay.{h,m}` — SpringBoard tweak
   - `app/` — watcord3r app (programmatic iOS 6 UI, icons, `Info.plist`)
   - `Makefile`, `control`, `WRScreenRecorder.plist`, `build_linux.sh`
+- `futios/` — Theos source for FutiOS (ESPN scores/tables client, programmatic iOS 6 UI, bundled Let's Encrypt roots, icons, `build_linux.sh`)
 - `tweak/` — Theos tweak source for the Pinterest iOS 8 fix
 - `debs/` — `.deb` packages installed by Cydia
+- `CydiaIcon.png` — 256×256 repo source icon shown in Cydia
 - `Packages` / `Packages.bz2` / `Packages.gz` — Cydia index generated with `dpkg-scanpackages`
 - `Release` — release metadata
 
 ## Add the repo in Cydia
 
 1. Sources → Edit → Add → `https://ryutadpole1.github.io/watr3po/`
-2. Install **watcord3r**
-3. Respring SpringBoard after installation so MobileSubstrate loads the tweak and the app icon appears.
+2. Install **watcord3r** or **FutiOS**
+3. Respring SpringBoard after installing watcord3r so MobileSubstrate loads the tweak and the app icon appears.
 
 ## Using watcord3r
 
@@ -32,6 +35,20 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - Videos are H.264 `.mp4` in the Camera Roll. If SpringBoard cannot write to the Camera Roll, the file is kept in `/var/mobile/Media/DCIM/100APPLE`, `/var/mobile/Library/WRScreenRecorder`, or `/tmp/WRScreenRecorder` (the toast shows the directory).
 
 The app and tweak share state through `CFPreferences` and Darwin notifications. The recorder runs in SpringBoard so it can capture the whole display with `CARenderServerRenderDisplay` and encode with `AVAssetWriter`; no private headers are required.
+
+## Using FutiOS
+
+FutiOS has three tabs:
+
+- **Scores** — Yesterday / Today / Tomorrow, grouped by league, with live scores. Pull to refresh; it also refreshes every 30 seconds.
+- **Tables** — choose a league and view its current standings.
+- **Info** — version and credits.
+
+Tap a match to see key events, team stats, venue and attendance. Data comes from ESPN's public soccer API. FutiOS is unofficial and is not affiliated with ESPN, FotMob, or any league. It bundles the Let's Encrypt roots it needs because iOS 6's trust store predates them.
+
+## Repo icon
+
+`CydiaIcon.png` at the repo root is the source icon Cydia shows next to the repo. It is a 256×256 PNG; replace it with any square image and refresh Sources to update it.
 
 ## Building
 
@@ -52,6 +69,13 @@ make package FINALPACKAGE=1
 # cctools-port ld64 at /opt/cctools/bin/x86_64-apple-darwin11-ld
 # iOS 6.1 SDK at $THEOS/sdks/iPhoneOS6.1.sdk
 cd screenrecorder
+./build_linux.sh
+```
+
+FutiOS is an app-only build:
+
+```
+cd futios
 ./build_linux.sh
 ```
 

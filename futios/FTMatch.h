@@ -1,0 +1,21 @@
+#import <Foundation/Foundation.h>
+
+@interface FTMatch : NSObject
+
+@property (nonatomic, copy) NSString *eventId;
+@property (nonatomic, copy) NSString *league;
+@property (nonatomic, copy) NSString *leagueSlug;
+@property (nonatomic, copy) NSString *home;
+@property (nonatomic, copy) NSString *away;
+@property (nonatomic, copy) NSString *homeScore;
+@property (nonatomic, copy) NSString *awayScore;
+@property (nonatomic, copy) NSString *status;
+@property (nonatomic, copy) NSString *state;
+@property (nonatomic, copy) NSString *dateText;
+@property (nonatomic, strong) NSDate *kickoff;
+@property (nonatomic, assign) BOOL live;
+
++ (instancetype)matchFromEvent:(NSDictionary *)event;
+- (NSString *)displayStatus;
+
+@end
