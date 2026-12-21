@@ -1,8 +1,8 @@
 Package: com.wat3ruse.screenrecorder
 Name: watcord3r
-Version: 1.1.0
+Version: 1.2.0
 Architecture: iphoneos-arm
-Description: watcord3r records the iOS 6 screen to an MP4 video. Start from the app or the floating REC button. Stop saves the video; Cancel discards it.
+Description: watcord3r records the iOS 6 screen to an MP4 video. Start from the app. Stop saves the video; Cancel discards it.
 Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
 Section: Tweaks
 Maintainer: ryutadpole1

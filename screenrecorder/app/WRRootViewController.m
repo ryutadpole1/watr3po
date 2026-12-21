@@ -6,7 +6,6 @@ static NSString *const WRStateChanged = @"com.wat3ruse.screenrecorder.stateChang
 static NSString *const WRStartCommand = @"com.wat3ruse.screenrecorder.command.start";
 static NSString *const WRStopCommand = @"com.wat3ruse.screenrecorder.command.stop";
 static NSString *const WRCancelCommand = @"com.wat3ruse.screenrecorder.command.cancel";
-static NSString *const WROverlayCommand = @"com.wat3ruse.screenrecorder.command.overlayChanged";
 
 static NSString *WRStringPref(NSString *key) {
     CFPreferencesAppSynchronize((__bridge CFStringRef)WRPrefsSuite);
@@ -38,27 +37,7 @@ static double WRDoublePref(NSString *key) {
     return result;
 }
 
-static BOOL WRBoolPref(NSString *key, BOOL fallback) {
-    CFPreferencesAppSynchronize((__bridge CFStringRef)WRPrefsSuite);
-    CFPropertyListRef value = CFPreferencesCopyAppValue((__bridge CFStringRef)key,
-                                                        (__bridge CFStringRef)WRPrefsSuite);
-    if (!value) {
-        return fallback;
-    }
-    BOOL result = fallback;
-    if (CFGetTypeID(value) == CFBooleanGetTypeID() || CFGetTypeID(value) == CFNumberGetTypeID()) {
-        result = [(__bridge NSNumber *)value boolValue];
-    }
-    CFRelease(value);
-    return result;
-}
 
-static void WRSetPref(NSString *key, id value) {
-    CFPreferencesSetAppValue((__bridge CFStringRef)key,
-                             (__bridge CFPropertyListRef)value,
-                             (__bridge CFStringRef)WRPrefsSuite);
-    CFPreferencesAppSynchronize((__bridge CFStringRef)WRPrefsSuite);
-}
 
 static void WRPost(NSString *name) {
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
@@ -84,7 +63,6 @@ static void WRStateChangedCallback(CFNotificationCenterRef center,
     UIButton *_startButton;
     UIButton *_stopButton;
     UIButton *_cancelButton;
-    UISwitch *_overlaySwitch;
     NSTimer *_tickTimer;
 }
 
@@ -158,7 +136,7 @@ static void WRStateChangedCallback(CFNotificationCenterRef center,
     hint.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
     hint.font = [UIFont systemFontOfSize:13.0];
     hint.numberOfLines = 0;
-    hint.text = @"Start recording, then press the Home button. Tap the status bar or reopen this app to stop. Cancel discards the video.";
+    hint.text = @"Start recording, then press the Home button. Reopen this app or tap the status bar to stop. Cancel discards the video.";
     [_scrollView addSubview:hint];
 
     _lastLabel = [[UILabel alloc] initWithFrame:CGRectMake(24.0, 340.0, width - 48.0, 46.0)];
@@ -169,19 +147,7 @@ static void WRStateChangedCallback(CFNotificationCenterRef center,
     _lastLabel.text = @"No recording yet.";
     [_scrollView addSubview:_lastLabel];
 
-    UILabel *overlayLabel = [[UILabel alloc] initWithFrame:CGRectMake(24.0, 398.0, width - 110.0, 30.0)];
-    overlayLabel.backgroundColor = [UIColor clearColor];
-    overlayLabel.textColor = [UIColor colorWithWhite:0.85 alpha:1.0];
-    overlayLabel.font = [UIFont systemFontOfSize:15.0];
-    overlayLabel.text = @"Floating REC button";
-    [_scrollView addSubview:overlayLabel];
-
-    _overlaySwitch = [[UISwitch alloc] initWithFrame:CGRectMake(width - 78.0, 396.0, 51.0, 31.0)];
-    _overlaySwitch.on = YES;
-    [_overlaySwitch addTarget:self action:@selector(_overlayChanged) forControlEvents:UIControlEventValueChanged];
-    [_scrollView addSubview:_overlaySwitch];
-
-    _respringLabel = [[UILabel alloc] initWithFrame:CGRectMake(24.0, 438.0, width - 48.0, 42.0)];
+    _respringLabel = [[UILabel alloc] initWithFrame:CGRectMake(24.0, 400.0, width - 48.0, 42.0)];
     _respringLabel.backgroundColor = [UIColor clearColor];
     _respringLabel.textColor = [UIColor colorWithRed:1.0 green:0.35 blue:0.35 alpha:1.0];
     _respringLabel.font = [UIFont systemFontOfSize:13.0];
@@ -190,15 +156,15 @@ static void WRStateChangedCallback(CFNotificationCenterRef center,
     _respringLabel.hidden = YES;
     [_scrollView addSubview:_respringLabel];
 
-    UILabel *footer = [[UILabel alloc] initWithFrame:CGRectMake(20.0, 492.0, width - 40.0, 20.0)];
+    UILabel *footer = [[UILabel alloc] initWithFrame:CGRectMake(20.0, 456.0, width - 40.0, 20.0)];
     footer.backgroundColor = [UIColor clearColor];
     footer.textColor = [UIColor colorWithWhite:0.35 alpha:1.0];
     footer.font = [UIFont systemFontOfSize:11.0];
     footer.textAlignment = NSTextAlignmentCenter;
-    footer.text = @"watcord3r 1.1.0";
+    footer.text = @"watcord3r 1.2.0";
     [_scrollView addSubview:footer];
 
-    _scrollView.contentSize = CGSizeMake(width, 528.0);
+    _scrollView.contentSize = CGSizeMake(width, 490.0);
 
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
                                     (__bridge const void *)self,
@@ -294,7 +260,6 @@ static void WRStateChangedCallback(CFNotificationCenterRef center,
     _lastLabel.text = lastPath.length ? [NSString stringWithFormat:@"Last: %@", lastPath]
                                       : @"No recording yet.";
     _respringLabel.hidden = (WRDoublePref(@"tweakLoadedAt") > 0);
-    _overlaySwitch.on = WRBoolPref(@"overlayEnabled", YES);
 }
 
 - (void)_startTicking {
@@ -378,11 +343,6 @@ static void WRStateChangedCallback(CFNotificationCenterRef center,
         _statusLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
         [self performSelector:@selector(reloadState) withObject:nil afterDelay:0.6];
     }
-}
-
-- (void)_overlayChanged {
-    WRSetPref(@"overlayEnabled", @(_overlaySwitch.on));
-    WRPost(WROverlayCommand);
 }
 
 @end

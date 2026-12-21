@@ -4,13 +4,7 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 
-static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCenter";
-static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
-
-
 @implementation WROverlay {
-    UIWindow *_buttonWindow;
-    UIButton *_button;
     UIWindow *_stopWindow;
     UIWindow *_toastWindow;
     UILabel *_toastLabel;
@@ -30,46 +24,6 @@ static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
         overlay = [[WROverlay alloc] init];
     });
     return overlay;
-}
-
-- (BOOL)_overlayEnabled {
-    CFPropertyListRef value = CFPreferencesCopyAppValue(CFSTR("overlayEnabled"),
-                                                        (__bridge CFStringRef)WRPrefsSuite);
-    if (!value) {
-        return YES;
-    }
-    BOOL enabled = [(__bridge NSNumber *)value boolValue];
-    CFRelease(value);
-    return enabled;
-}
-
-- (void)reloadOverlaySetting {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if ([self _overlayEnabled]) {
-            [self showIdleButton];
-        } else {
-            _buttonWindow.hidden = YES;
-        }
-    });
-}
-
-- (void)showIdleButton {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (![self _overlayEnabled]) {
-            return;
-        }
-        if ([[WRScreenRecorder sharedRecorder] isBusy]) {
-            return;
-        }
-        [self _buildWindows];
-        _buttonWindow.hidden = NO;
-    });
-}
-
-- (void)hideIdleButton {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        _buttonWindow.hidden = YES;
-    });
 }
 
 - (void)showStopArea {
@@ -132,39 +86,11 @@ static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
 #pragma mark - Windows
 
 - (void)_buildWindows {
-    if (_buttonWindow) {
+    if (_stopWindow) {
         return;
     }
 
     CGRect screen = [UIScreen mainScreen].bounds;
-
-    CGFloat side = 56.0;
-    CGPoint center = [self _savedButtonCenterWithDefault:
-        CGPointMake(screen.size.width - side / 2.0 - 8.0, 44.0)];
-    center.x = MAX(side / 2.0 + 2.0, MIN(screen.size.width - side / 2.0 - 2.0, center.x));
-    center.y = MAX(side / 2.0 + 2.0, MIN(screen.size.height - side / 2.0 - 2.0, center.y));
-
-    _buttonWindow = [[UIWindow alloc] initWithFrame:CGRectMake(center.x - side / 2.0,
-                                                                center.y - side / 2.0,
-                                                                side, side)];
-    _buttonWindow.windowLevel = UIWindowLevelAlert + 1;
-    _buttonWindow.backgroundColor = [UIColor clearColor];
-    _buttonWindow.opaque = NO;
-    _buttonWindow.hidden = YES;
-
-    _button = [UIButton buttonWithType:UIButtonTypeCustom];
-    _button.frame = _buttonWindow.bounds;
-    _button.backgroundColor = [UIColor colorWithRed:0.85 green:0.12 blue:0.12 alpha:0.92];
-    _button.layer.cornerRadius = side / 2.0;
-    _button.layer.borderWidth = 2.0;
-    _button.layer.borderColor = [UIColor whiteColor].CGColor;
-    _button.titleLabel.font = [UIFont boldSystemFontOfSize:11.0];
-    [_button setTitle:@"REC" forState:UIControlStateNormal];
-    [_button setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    [_button addTarget:self action:@selector(_toggleTapped) forControlEvents:UIControlEventTouchUpInside];
-    [_button addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self
-                                                                          action:@selector(_buttonPanned:)]];
-    [_buttonWindow addSubview:_button];
 
     _stopWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, screen.size.width, 22.0)];
     _stopWindow.windowLevel = UIWindowLevelStatusBar + 1;
@@ -268,38 +194,6 @@ static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
     [_reviewPanel addSubview:discardButton];
 
     [_reviewWindow addSubview:_reviewPanel];
-}
-
-- (CGPoint)_savedButtonCenterWithDefault:(CGPoint)fallback {
-    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:WRButtonCenterDefaultsKey];
-    if (saved) {
-        return CGPointFromString(saved);
-    }
-    return fallback;
-}
-
-- (void)_buttonPanned:(UIPanGestureRecognizer *)gesture {
-    CGPoint translation = [gesture translationInView:_buttonWindow];
-    [gesture setTranslation:CGPointZero inView:_buttonWindow];
-
-    CGRect screen = [UIScreen mainScreen].bounds;
-    CGFloat half = _buttonWindow.bounds.size.width / 2.0;
-    CGPoint center = CGPointMake(_buttonWindow.center.x + translation.x,
-                                 _buttonWindow.center.y + translation.y);
-    center.x = MAX(half + 2.0, MIN(screen.size.width - half - 2.0, center.x));
-    center.y = MAX(half + 2.0, MIN(screen.size.height - half - 2.0, center.y));
-    _buttonWindow.center = center;
-
-    if (gesture.state == UIGestureRecognizerStateEnded ||
-        gesture.state == UIGestureRecognizerStateCancelled) {
-        [[NSUserDefaults standardUserDefaults] setObject:NSStringFromCGPoint(center)
-                                                  forKey:WRButtonCenterDefaultsKey];
-        [[NSUserDefaults standardUserDefaults] synchronize];
-    }
-}
-
-- (void)_toggleTapped {
-    [[WRScreenRecorder sharedRecorder] toggleRecording];
 }
 
 - (void)_stopTapped {

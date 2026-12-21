@@ -185,7 +185,6 @@ static BOOL WRLoadPrivateSymbols(void) {
     }
 
     [self _publishState:@"starting" message:nil path:nil];
-    [[WROverlay sharedOverlay] hideIdleButton];
     [[WROverlay sharedOverlay] showToast:@"Recording starts in 1 second\nTap the status bar to stop"];
 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -204,7 +203,6 @@ static BOOL WRLoadPrivateSymbols(void) {
         if (![self _setup]) {
             [self _publishState:@"error" message:@"Could not start the recorder" path:nil];
             [[WROverlay sharedOverlay] showToast:@"Could not start the recorder"];
-            [[WROverlay sharedOverlay] showIdleButton];
             return;
         }
 
@@ -248,7 +246,6 @@ static BOOL WRLoadPrivateSymbols(void) {
     if (pending) {
         [[WROverlay sharedOverlay] hideToast];
         [self _publishState:@"idle" message:@"Recording cancelled" path:nil];
-        [[WROverlay sharedOverlay] showIdleButton];
         return;
     }
     if (reviewing) {
@@ -306,7 +303,6 @@ static BOOL WRLoadPrivateSymbols(void) {
     if (pending) {
         [[WROverlay sharedOverlay] hideToast];
         [self _publishState:@"cancelled" message:@"Recording cancelled" path:nil];
-        [[WROverlay sharedOverlay] showIdleButton];
         return;
     }
     if (reviewing) {
@@ -660,7 +656,6 @@ static BOOL WRLoadPrivateSymbols(void) {
                 NSLog(@"[WRScreenRecorder] writing failed: %@", writer.error);
                 [self _publishState:@"error" message:@"Recording failed" path:path];
                 [[WROverlay sharedOverlay] showToast:@"Recording failed"];
-                [[WROverlay sharedOverlay] showIdleButton];
             }
             [self _resetSession];
         });
@@ -689,7 +684,6 @@ static BOOL WRLoadPrivateSymbols(void) {
 
     [self _publishState:@"cancelled" message:@"Recording discarded" path:nil];
     [[WROverlay sharedOverlay] hideReviewPanel];
-    [[WROverlay sharedOverlay] showIdleButton];
     [self _resetSession];
 }
 
@@ -703,7 +697,6 @@ static BOOL WRLoadPrivateSymbols(void) {
         [self _publishState:@"saved" message:@"Saved to Camera Roll" path:videoPath];
         [[WROverlay sharedOverlay] showToast:@"Saved to Camera Roll"];
     }
-    [[WROverlay sharedOverlay] showIdleButton];
 }
 
 @end

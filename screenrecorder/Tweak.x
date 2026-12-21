@@ -1,7 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
-#import "WROverlay.h"
 #import "WRScreenRecorder.h"
 
 static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
@@ -10,7 +9,6 @@ static NSString *const WRStartCommand = @"com.wat3ruse.screenrecorder.command.st
 static NSString *const WRStopCommand = @"com.wat3ruse.screenrecorder.command.stop";
 static NSString *const WRCancelCommand = @"com.wat3ruse.screenrecorder.command.cancel";
 static NSString *const WRToggleCommand = @"com.wat3ruse.screenrecorder.command.toggle";
-static NSString *const WROverlayCommand = @"com.wat3ruse.screenrecorder.command.overlayChanged";
 
 static void WRCommandCallback(CFNotificationCenterRef center,
                                void *observer,
@@ -28,15 +26,13 @@ static void WRCommandCallback(CFNotificationCenterRef center,
             [recorder cancelRecording];
         } else if ([command isEqualToString:WRToggleCommand]) {
             [recorder toggleRecording];
-        } else if ([command isEqualToString:WROverlayCommand]) {
-            [[WROverlay sharedOverlay] reloadOverlaySetting];
         }
     });
 }
 
 static void WRRegisterCommands(void) {
     CFNotificationCenterRef center = CFNotificationCenterGetDarwinNotifyCenter();
-    NSArray *names = @[WRStartCommand, WRStopCommand, WRCancelCommand, WRToggleCommand, WROverlayCommand];
+    NSArray *names = @[WRStartCommand, WRStopCommand, WRCancelCommand, WRToggleCommand];
     for (NSString *name in names) {
         CFNotificationCenterAddObserver(center,
                                         NULL,
@@ -46,15 +42,6 @@ static void WRRegisterCommands(void) {
                                         CFNotificationSuspensionBehaviorDeliverImmediately);
     }
 }
-
-%hook SpringBoard
-
-- (void)applicationDidFinishLaunching:(id)application {
-    %orig;
-    [[WROverlay sharedOverlay] showIdleButton];
-}
-
-%end
 
 %ctor {
     @autoreleasepool {

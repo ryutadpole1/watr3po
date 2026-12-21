@@ -4,7 +4,7 @@ Repo URL: `https://ryutadpole1.github.io/wat3ruse/`
 
 ## Packages
 
-- **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app and a floating REC button.
+- **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
 
 ## Structure
@@ -26,8 +26,8 @@ Repo URL: `https://ryutadpole1.github.io/wat3ruse/`
 
 ## Using watcord3r
 
-- Open **watcord3r** from the Home screen. The app has Start Recording, Stop & Save, and Cancel (with confirmation), an elapsed timer, the last recording path, and a toggle for the floating REC button.
-- Or tap the floating red **REC** button on SpringBoard. Recording starts after a one-second countdown so the toast is not captured.
+- Open **watcord3r** from the Home screen. The app has Start Recording, Stop & Save, and Cancel (with confirmation), an elapsed timer, and the last recording path.
+- Tap **Start Recording**, then press the Home button. Recording starts after a one-second countdown so the toast is not captured.
 - Stop from the app, or tap the **status bar**. A **Save / Discard** panel appears after capture has stopped, so it is not in the video. Save finalizes the MP4; Discard deletes it. If you do nothing, it auto-saves after 15 seconds.
 - Videos are H.264 `.mp4` in the Camera Roll. If SpringBoard cannot write to the Camera Roll, the file is kept in `/var/mobile/Media/DCIM/100APPLE`, `/var/mobile/Library/WRScreenRecorder`, or `/tmp/WRScreenRecorder` (the toast shows the directory).
 
