@@ -584,14 +584,59 @@
     return nil;
 }
 
+- (NSString *)lineupSideForTeam:(NSDictionary *)team {
+    NSString *name = team[@"name"];
+    return [FTMatch name:name matchesName:self.match.home] ? @"HOME" : @"AWAY";
+}
+
+- (NSDictionary *)lineupRowInfoForRow:(NSInteger)row {
+    NSInteger cursor = 0;
+    for (NSUInteger i = 0; i < self.lineups.count; i++) {
+        NSDictionary *team = self.lineups[i];
+        if (![team isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
+        NSString *side = [self lineupSideForTeam:team];
+        if (row == cursor) {
+            return @{@"type": @"team", @"team": team, @"side": side};
+        }
+        cursor++;
+        if (row == cursor) {
+            return @{@"type": @"pitch", @"team": team, @"side": side};
+        }
+        cursor++;
+        NSArray *subs = team[@"subs"];
+        if (subs.count > 0) {
+            if (row == cursor) {
+                return @{@"type": @"subheader", @"team": team, @"side": side};
+            }
+            cursor++;
+            if (row >= cursor && row < cursor + (NSInteger)subs.count) {
+                return @{@"type": @"sub", @"team": team, @"side": side,
+                         @"player": subs[row - cursor]};
+            }
+            cursor += (NSInteger)subs.count;
+        }
+    }
+    return nil;
+}
+
 - (NSInteger)lineupRowCount {
     if (self.lineups.count == 0) {
         return 1;
     }
-    NSDictionary *team = [self selectedLineupTeam];
-    NSArray *starters = team[@"starters"];
-    NSArray *subs = team[@"subs"];
-    return 3 + (NSInteger)starters.count + (subs.count > 0 ? 1 + (NSInteger)subs.count : 0);
+    NSInteger rows = 0;
+    for (NSDictionary *team in self.lineups) {
+        if (![team isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
+        rows += 2;
+        NSArray *subs = team[@"subs"];
+        if (subs.count > 0) {
+            rows += 1 + (NSInteger)subs.count;
+        }
+    }
+    return rows;
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -644,14 +689,13 @@
     }
     if (indexPath.section == 1) {
         if (self.lineups.count == 0) return 40;
-        if (indexPath.row == 0) return 44;
-        if (indexPath.row == 1) return 430;
-        if (indexPath.row == 2) return 22;
-        NSDictionary *team = [self selectedLineupTeam];
-        NSInteger startersEnd = 3 + (NSInteger)[team[@"starters"] count];
-        if (indexPath.row < startersEnd) return 52;
-        if ([team[@"subs"] count] > 0 && indexPath.row == startersEnd) return 22;
-        return 52;
+        NSDictionary *info = [self lineupRowInfoForRow:indexPath.row];
+        NSString *type = info[@"type"];
+        if ([type isEqualToString:@"team"]) return 30;
+        if ([type isEqualToString:@"pitch"]) return 430;
+        if ([type isEqualToString:@"subheader"]) return 22;
+        if ([type isEqualToString:@"sub"]) return 52;
+        return 40;
     }
     if (indexPath.section == 2) return 30;
     return 34;
@@ -707,23 +751,28 @@
             return cell;
         }
 
-        NSDictionary *team = [self selectedLineupTeam];
-        if (indexPath.row == 0) {
-            FTLineupSelectorCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupSelector"];
+        NSDictionary *info = [self lineupRowInfoForRow:indexPath.row];
+        NSString *type = info[@"type"];
+        NSDictionary *team = info[@"team"];
+        NSString *side = info[@"side"];
+
+        if ([type isEqualToString:@"team"]) {
+            UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupTeamHeader"];
             if (!cell) {
-                cell = [[FTLineupSelectorCell alloc] initWithStyle:UITableViewCellStyleDefault
-                                                    reuseIdentifier:@"lineupSelector"];
+                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lineupTeamHeader"];
+                cell.backgroundColor = [FTTheme header];
+                cell.contentView.backgroundColor = [FTTheme header];
+                cell.selectionStyle = UITableViewCellSelectionStyleNone;
+                cell.textLabel.font = [FTTheme boldFont:12];
+                cell.textLabel.textColor = [UIColor whiteColor];
             }
-            __weak FTMatchViewController *weakSelf = self;
-            [cell configureWithSelected:self.selectedLineup onChange:^(NSInteger index) {
-                weakSelf.selectedLineup = index;
-                [weakSelf.tableView reloadSections:[NSIndexSet indexSetWithIndex:1]
-                                 withRowAnimation:UITableViewRowAnimationFade];
-            }];
+            NSString *teamName = team[@"name"] ?: @"";
+            NSString *formation = team[@"formation"] ?: @"";
+            cell.textLabel.text = [NSString stringWithFormat:@"%@ · %@   %@", side, teamName, formation];
             return cell;
         }
 
-        if (indexPath.row == 1) {
+        if ([type isEqualToString:@"pitch"]) {
             UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupPitch"];
             if (!cell) {
                 cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lineupPitch"];
@@ -741,36 +790,7 @@
             return cell;
         }
 
-        NSArray *starters = team[@"starters"];
-        NSArray *subs = team[@"subs"];
-        NSInteger startersEnd = 3 + (NSInteger)starters.count;
-
-        if (indexPath.row == 2) {
-            UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupSubheader"];
-            if (!cell) {
-                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lineupSubheader"];
-                cell.backgroundColor = [FTTheme cell];
-                cell.contentView.backgroundColor = [FTTheme cell];
-                cell.selectionStyle = UITableViewCellSelectionStyleNone;
-                cell.textLabel.font = [FTTheme boldFont:10];
-                cell.textLabel.textColor = [FTTheme muted];
-            }
-            cell.textLabel.text = @"STARTING XI";
-            return cell;
-        }
-
-        if (indexPath.row >= 3 && indexPath.row < startersEnd) {
-            NSDictionary *player = starters[indexPath.row - 3];
-            FTLineupPlayerCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupFace"];
-            if (!cell) {
-                cell = [[FTLineupPlayerCell alloc] initWithStyle:UITableViewCellStyleDefault
-                                                 reuseIdentifier:@"lineupFace"];
-            }
-            [cell configureWithPlayer:player sofaInfo:[self sofaInfoForPlayer:player]];
-            return cell;
-        }
-
-        if (subs.count > 0 && indexPath.row == startersEnd) {
+        if ([type isEqualToString:@"subheader"]) {
             UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupSubheader"];
             if (!cell) {
                 cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lineupSubheader"];
@@ -784,8 +804,7 @@
             return cell;
         }
 
-        NSInteger index = indexPath.row - startersEnd - 1;
-        NSDictionary *player = (index >= 0 && index < (NSInteger)subs.count) ? subs[index] : nil;
+        NSDictionary *player = info[@"player"];
         FTLineupPlayerCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupFace"];
         if (!cell) {
             cell = [[FTLineupPlayerCell alloc] initWithStyle:UITableViewCellStyleDefault
