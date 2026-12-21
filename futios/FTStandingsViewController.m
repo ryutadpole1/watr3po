@@ -56,12 +56,13 @@
 }
 
 - (void)parseStandings:(NSDictionary *)json {
-    NSArray *children = json[@"children"];
-    NSDictionary *child = [children isKindOfClass:[NSArray class]] && children.count > 0 ? children[0] : nil;
-    NSArray *entries = child[@"standings"][@"entries"];
-    if (![entries isKindOfClass:[NSArray class]]) {
-        entries = @[];
-    }
+    id childrenObject = json[@"children"];
+    NSArray *children = [childrenObject isKindOfClass:[NSArray class]] ? childrenObject : @[];
+    NSDictionary *child = children.count > 0 ? children[0] : nil;
+    id standingsObject = child[@"standings"];
+    NSDictionary *standings = [standingsObject isKindOfClass:[NSDictionary class]] ? standingsObject : @{};
+    id entriesObject = standings[@"entries"];
+    NSArray *entries = [entriesObject isKindOfClass:[NSArray class]] ? entriesObject : @[];
 
     NSMutableArray *rows = [NSMutableArray array];
     NSInteger position = 0;

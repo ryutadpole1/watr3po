@@ -130,19 +130,29 @@
 }
 
 - (void)applySummary:(NSDictionary *)json {
-    NSDictionary *header = json[@"header"];
-    NSArray *competitions = header[@"competitions"];
+    id headerObject = json[@"header"];
+    NSDictionary *header = [headerObject isKindOfClass:[NSDictionary class]] ? headerObject : @{};
+    id competitionsObject = header[@"competitions"];
+    NSArray *competitions = [competitionsObject isKindOfClass:[NSArray class]] ? competitionsObject : @[];
     NSDictionary *competition = competitions.count > 0 ? competitions[0] : nil;
 
-    NSDictionary *status = competition[@"status"] ?: @{};
-    NSDictionary *statusType = status[@"type"] ?: @{};
+    id statusObject = competition[@"status"];
+    NSDictionary *status = [statusObject isKindOfClass:[NSDictionary class]] ? statusObject : @{};
+    id typeObject = status[@"type"];
+    NSDictionary *statusType = [typeObject isKindOfClass:[NSDictionary class]] ? typeObject : @{};
     self.match.state = statusType[@"state"] ?: self.match.state;
     self.match.status = statusType[@"shortDetail"] ?: statusType[@"detail"] ?: self.match.status;
     self.match.live = [self.match.state isEqualToString:@"in"];
 
-    for (NSDictionary *competitor in competition[@"competitors"] ?: @[]) {
+    id competitorsObject = competition[@"competitors"];
+    NSArray *competitors = [competitorsObject isKindOfClass:[NSArray class]] ? competitorsObject : @[];
+    for (NSDictionary *competitor in competitors) {
+        if (![competitor isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
         NSString *side = competitor[@"homeAway"];
-        NSDictionary *team = competitor[@"team"] ?: @{};
+        id teamObject = competitor[@"team"];
+        NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
         NSString *name = team[@"displayName"] ?: team[@"name"];
         NSString *score = [competitor[@"score"] description];
         if ([side isEqualToString:@"home"]) {
@@ -156,38 +166,60 @@
     [self updateHeader];
 
     NSMutableArray *events = [NSMutableArray array];
-    for (NSDictionary *event in json[@"keyEvents"] ?: @[]) {
+    id keyEventsObject = json[@"keyEvents"];
+    NSArray *keyEvents = [keyEventsObject isKindOfClass:[NSArray class]] ? keyEventsObject : @[];
+    for (NSDictionary *event in keyEvents) {
+        if (![event isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
         NSString *text = event[@"text"] ?: event[@"shortText"];
         if (![text isKindOfClass:[NSString class]] || text.length == 0) {
             continue;
         }
-        NSDictionary *clock = event[@"clock"] ?: @{};
+        id clockObject = event[@"clock"];
+        NSDictionary *clock = [clockObject isKindOfClass:[NSDictionary class]] ? clockObject : @{};
         NSString *clockText = clock[@"displayValue"] ?: @"";
         NSString *typeText = @"";
-        if ([event[@"type"] isKindOfClass:[NSDictionary class]]) {
-            typeText = event[@"type"][@"text"] ?: @"";
+        id eventTypeObject = event[@"type"];
+        if ([eventTypeObject isKindOfClass:[NSDictionary class]]) {
+            typeText = eventTypeObject[@"text"] ?: @"";
         }
         [events addObject:@{@"text": text, @"clock": clockText, @"type": typeText}];
     }
     self.events = events;
 
     NSMutableArray *stats = [NSMutableArray array];
-    NSArray *teams = json[@"boxscore"][@"teams"];
-    if ([teams isKindOfClass:[NSArray class]] && teams.count >= 2) {
+    id boxscoreObject = json[@"boxscore"];
+    NSDictionary *boxscore = [boxscoreObject isKindOfClass:[NSDictionary class]] ? boxscoreObject : @{};
+    id teamsObject = boxscore[@"teams"];
+    NSArray *teams = [teamsObject isKindOfClass:[NSArray class]] ? teamsObject : @[];
+    if (teams.count >= 2) {
         NSDictionary *first = teams[0];
-        BOOL firstIsHome = [[first[@"team"][@"displayName"] description] isEqualToString:self.match.home];
+        id firstTeamObject = first[@"team"];
+        NSDictionary *firstTeam = [firstTeamObject isKindOfClass:[NSDictionary class]] ? firstTeamObject : @{};
+        BOOL firstIsHome = [[firstTeam[@"displayName"] description] isEqualToString:self.match.home];
         NSDictionary *homeTeam = firstIsHome ? teams[0] : teams[1];
         NSDictionary *awayTeam = firstIsHome ? teams[1] : teams[0];
 
         NSMutableDictionary *homeStats = [NSMutableDictionary dictionary];
-        for (NSDictionary *stat in homeTeam[@"statistics"] ?: @[]) {
+        id homeStatisticsObject = homeTeam[@"statistics"];
+        NSArray *homeStatistics = [homeStatisticsObject isKindOfClass:[NSArray class]] ? homeStatisticsObject : @[];
+        for (NSDictionary *stat in homeStatistics) {
+            if (![stat isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
             NSString *key = stat[@"name"];
             if (key) {
                 homeStats[key] = [stat[@"displayValue"] description] ?: @"";
             }
         }
         NSMutableDictionary *awayStats = [NSMutableDictionary dictionary];
-        for (NSDictionary *stat in awayTeam[@"statistics"] ?: @[]) {
+        id awayStatisticsObject = awayTeam[@"statistics"];
+        NSArray *awayStatistics = [awayStatisticsObject isKindOfClass:[NSArray class]] ? awayStatisticsObject : @[];
+        for (NSDictionary *stat in awayStatistics) {
+            if (![stat isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
             NSString *key = stat[@"name"];
             if (key) {
                 awayStats[key] = [stat[@"displayValue"] description] ?: @"";
@@ -231,8 +263,11 @@
     if (self.match.league.length) {
         [info addObject:@{@"label": @"Competition", @"value": self.match.league}];
     }
-    NSDictionary *gameInfo = json[@"gameInfo"];
-    NSString *venue = gameInfo[@"venue"][@"fullName"];
+    id gameInfoObject = json[@"gameInfo"];
+    NSDictionary *gameInfo = [gameInfoObject isKindOfClass:[NSDictionary class]] ? gameInfoObject : @{};
+    id venueObject = gameInfo[@"venue"];
+    NSDictionary *venueDict = [venueObject isKindOfClass:[NSDictionary class]] ? venueObject : @{};
+    NSString *venue = venueDict[@"fullName"];
     if ([venue isKindOfClass:[NSString class]] && venue.length) {
         [info addObject:@{@"label": @"Venue", @"value": venue}];
     }

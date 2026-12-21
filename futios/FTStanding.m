@@ -3,8 +3,10 @@
 @implementation FTStanding
 
 + (NSString *)statInEntry:(NSDictionary *)entry name:(NSString *)name {
-    for (NSDictionary *stat in entry[@"stats"] ?: @[]) {
-        if ([stat[@"name"] isEqualToString:name]) {
+    id statsObject = entry[@"stats"];
+    NSArray *stats = [statsObject isKindOfClass:[NSArray class]] ? statsObject : @[];
+    for (NSDictionary *stat in stats) {
+        if ([stat isKindOfClass:[NSDictionary class]] && [stat[@"name"] isEqualToString:name]) {
             return [stat[@"displayValue"] description] ?: @"";
         }
     }
@@ -13,7 +15,8 @@
 
 + (instancetype)standingFromEntry:(NSDictionary *)entry fallbackRank:(NSInteger)rank {
     FTStanding *standing = [[FTStanding alloc] init];
-    NSDictionary *team = entry[@"team"] ?: @{};
+    id teamObject = entry[@"team"];
+    NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
     standing.team = team[@"displayName"] ?: team[@"shortDisplayName"] ?: team[@"name"] ?: @"";
     standing.played = [self statInEntry:entry name:@"gamesPlayed"];
     standing.wins = [self statInEntry:entry name:@"wins"];
