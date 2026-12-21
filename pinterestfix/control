@@ -1,8 +1,8 @@
 Package: com.wat3ruse.pinteresti6fix
 Name: watint3rest
-Version: 1.0.1
+Version: 1.0.2
 Architecture: iphoneos-arm
-Description: watint3rest fixes Pinterest on iOS 6 by normalizing Pinterest URLs to HTTPS, sending a compatible browser User-Agent and headers, and keeping cookies enabled.
+Description: watint3rest fixes Pinterest on iOS 6 by normalizing Pinterest web URLs to HTTPS, sending a compatible browser User-Agent and headers for web content, keeping cookies enabled, and leaving signed API requests untouched so login and signup keep their original OAuth signatures.
 Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
 Section: Tweaks
 Maintainer: ryutadpole1

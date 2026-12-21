@@ -15,6 +15,10 @@ static BOOL PinterestHost(NSURL *url) {
            [host hasSuffix:@".pinimg.com"];
 }
 
+static BOOL PinterestAPIHost(NSURL *url) {
+    return [url.host.lowercaseString isEqualToString:@"api.pinterest.com"];
+}
+
 static NSURL *PinterestHTTPSURL(NSURL *url) {
     if (!PinterestHost(url) || ![url.scheme.lowercaseString isEqualToString:@"http"]) {
         return url;
@@ -27,7 +31,7 @@ static NSURL *PinterestHTTPSURL(NSURL *url) {
 }
 
 static void PinterestApplyHeaders(NSMutableURLRequest *request) {
-    if (!PinterestHost(request.URL)) {
+    if (!PinterestHost(request.URL) || PinterestAPIHost(request.URL)) {
         return;
     }
     [request setValue:kPinterestUserAgent forHTTPHeaderField:@"User-Agent"];
@@ -42,7 +46,8 @@ static void PinterestApplyHeaders(NSMutableURLRequest *request) {
 }
 
 static NSURLRequest *PinterestAdjustedRequest(NSURLRequest *request) {
-    if (!PinterestHost(request.URL)) {
+    // Signed API calls must reach Pinterest exactly as the app built them.
+    if (!PinterestHost(request.URL) || PinterestAPIHost(request.URL)) {
         return request;
     }
     NSMutableURLRequest *adjusted = [request mutableCopy];
@@ -55,7 +60,8 @@ static NSURLRequest *PinterestAdjustedRequest(NSURLRequest *request) {
 
 %hook NSMutableURLRequest
 - (void)setValue:(NSString *)value forHTTPHeaderField:(NSString *)field {
-    if ([field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame && PinterestHost(self.URL)) {
+    if ([field caseInsensitiveCompare:@"User-Agent"] == NSOrderedSame &&
+        PinterestHost(self.URL) && !PinterestAPIHost(self.URL)) {
         value = kPinterestUserAgent;
     }
     %orig(value, field);

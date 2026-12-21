@@ -6,13 +6,14 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 6.
-- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes Pinterest URLs to HTTPS, sends a compatible browser User-Agent and headers, and keeps cookies enabled.
+- **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak that normalizes Pinterest web URLs to HTTPS, sends a compatible browser User-Agent and headers for web content, keeps cookies enabled, and leaves signed API requests untouched.
 
-## watint3rest 1.0.1
+## watint3rest 1.0.2
 
 - Targets the Pinterest app (`pinterest`) on iOS 6.
-- Rewrites `http://` Pinterest and pinimg URLs to HTTPS before the request is sent.
-- Sends an iPhone Safari User-Agent, Referer, Accept-Language, and Pinterest app-state header so the old client's requests are accepted.
+- Rewrites `http://` Pinterest and pinimg web URLs to HTTPS before the request is sent.
+- Sends an iPhone Safari User-Agent, Referer, Accept-Language, and Pinterest app-state header for web content.
+- Leaves `api.pinterest.com` requests alone so the app's OAuth signature and login/signup flow stay valid.
 - Keeps the shared cookie store on `Always` so login and session cookies survive the old app's request handling.
 
 ## FutiOS 1.5.8
@@ -75,7 +76,7 @@ The app and tweak share state through `CFPreferences` and Darwin notifications. 
 ## Using watint3rest
 
 - Install the package and launch Pinterest. MobileSubstrate loads the tweak only inside the `pinterest` app.
-- The tweak rewrites Pinterest HTTP URLs to HTTPS, adds a modern iPhone Safari User-Agent and the headers Pinterest expects, and keeps cookies enabled.
+- The tweak rewrites Pinterest web HTTP URLs to HTTPS, adds a modern iPhone Safari User-Agent and headers for web content, keeps cookies enabled, and does not alter signed API calls.
 - If Pinterest is already running when the package is installed, close it from the app switcher and reopen it.
 
 ## Using FutiOS
