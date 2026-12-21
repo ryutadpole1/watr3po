@@ -238,6 +238,21 @@ Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, t
 Author: ryutadpole1
 Name: FutiOS
 
+Package: com.wat3ruse.futios
+Version: 1.5.8
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: firmware (>= 6.0)
+Filename: debs/com.wat3ruse.futios_1.5.8_iphoneos-arm.deb
+Size: 591196
+MD5sum: 113c58fa98dea1086387fb64fb0b7d50
+SHA1: 3276e48269b827bbd15ccec20ff009d69c943e85
+SHA256: 9f66255e21090800c8772223e149dc52e7b5ceaeedc84606dd5c57aa0462b3b7
+Section: Utilities
+Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, transfers, trophies, news, TV, club and nation profiles and club-following client for iOS 6.
+Author: ryutadpole1
+Name: FutiOS
+
 Package: com.wat3ruse.screenrecorder
 Version: 1.2.0
 Architecture: iphoneos-arm

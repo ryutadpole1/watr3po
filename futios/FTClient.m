@@ -159,19 +159,26 @@
 }
 
 - (void)fetchSofaTeamTrophiesForId:(NSString *)teamId completion:(FTJSONCompletion)completion {
-    NSString *url = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/team/%@/trophies", teamId];
-    [self getJSONAny:url completion:^(id json, NSError *error) {
+    NSString *achievementsURL = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/team/%@/achievements", teamId];
+    [self getJSONAny:achievementsURL completion:^(id json, NSError *error) {
         if (!error) {
             completion(json, nil);
             return;
         }
-        NSString *teamURL = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/team/%@", teamId];
-        [self getJSONAny:teamURL completion:^(id teamJSON, NSError *teamError) {
-            if (!teamError && [teamJSON isKindOfClass:[NSDictionary class]]) {
-                completion(teamJSON, nil);
+        NSString *trophiesURL = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/team/%@/trophies", teamId];
+        [self getJSONAny:trophiesURL completion:^(id trophiesJSON, NSError *trophiesError) {
+            if (!trophiesError) {
+                completion(trophiesJSON, nil);
                 return;
             }
-            completion(nil, error);
+            NSString *teamURL = [NSString stringWithFormat:@"https://www.sofascore.com/api/v1/team/%@", teamId];
+            [self getJSONAny:teamURL completion:^(id teamJSON, NSError *teamError) {
+                if (!teamError && [teamJSON isKindOfClass:[NSDictionary class]]) {
+                    completion(teamJSON, nil);
+                    return;
+                }
+                completion(nil, error);
+            }];
         }];
     }];
 }

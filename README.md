@@ -8,11 +8,15 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for iOS 6.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
 
-## FutiOS 1.5.7
+## FutiOS 1.5.8
 
 - Club transfers now come from ESPN's soccer transactions feed. The app tries the current season first, then the previous two seasons, so the latest available window is shown.
-- Club and nation trophies now come from SofaScore's team trophy data instead of Wikipedia.
+- Club and nation trophies now come from SofaScore's team achievements endpoint instead of Wikipedia.
 - Removed the Wikipedia scraping path for transfers and trophies; the screens now show clear ESPN or SofaScore error messages instead of silently failing.
+
+## FutiOS 1.5.7
+
+- First ESPN/SofaScore migration build; superseded by 1.5.8 because SofaScore exposes trophies at `/team/{id}/achievements`, not `/trophies`.
 
 ## FutiOS 1.5.6
 

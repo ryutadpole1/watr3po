@@ -94,7 +94,7 @@
 }
 
 - (NSNumber *)countFromObject:(NSDictionary *)object {
-    for (NSString *key in @[@"count", @"titles", @"numberOfTitles", @"won", @"total", @"value", @"wins", @"trophies"]) {
+    for (NSString *key in @[@"count", @"titles", @"numberOfTitles", @"won", @"total", @"value", @"wins", @"trophies", @"trophies_won", @"trophiesWon"]) {
         id value = object[key];
         if ([value isKindOfClass:[NSNumber class]]) {
             return value;
@@ -142,6 +142,10 @@
                 [names addObject:season];
             } else if ([season isKindOfClass:[NSDictionary class]]) {
                 NSString *seasonName = season[@"name"] ?: season[@"year"] ?: season[@"season"];
+                if (![seasonName isKindOfClass:[NSString class]]) {
+                    id nestedSeason = season[@"season"];
+                    seasonName = [nestedSeason isKindOfClass:[NSDictionary class]] ? nestedSeason[@"name"] : nil;
+                }
                 if ([seasonName isKindOfClass:[NSString class]] && seasonName.length) {
                     [names addObject:seasonName];
                 }
@@ -174,7 +178,7 @@
         return;
     }
 
-    for (NSString *key in @[@"items", @"data", @"competitions", @"honours", @"honors"]) {
+    for (NSString *key in @[@"achievements", @"items", @"data", @"competitions", @"honours", @"honors"]) {
         id items = dictionary[key];
         if ([items isKindOfClass:[NSArray class]]) {
             [self collectTrophies:items group:group into:rows];
