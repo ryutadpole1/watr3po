@@ -2,6 +2,7 @@
 
 @interface FTLineupPitchView : UIView
 - (void)configureWithTeam:(NSDictionary *)team;
+- (void)configureWithTeam:(NSDictionary *)team sofaPlayers:(NSDictionary *)sofaPlayers;
 @end
 
 @interface FTLineupPlayerCell : UITableViewCell

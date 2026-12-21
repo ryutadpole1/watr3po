@@ -1,7 +1,13 @@
 #import "FTLineupView.h"
 #import "FTTheme.h"
 #import "FTHTTP.h"
+#import "FTMatch.h"
 #import <QuartzCore/QuartzCore.h>
+
+@interface FTLineupImageLoader : NSObject
++ (void)loadImageAtURL:(NSString *)url completion:(void (^)(UIImage *image))completion;
++ (UIImage *)cachedImageForURL:(NSString *)url;
+@end
 
 static NSString *FTPlayerPosition(NSDictionary *player) {
     NSString *position = player[@"position"];
@@ -120,6 +126,7 @@ static NSArray *FTSortedBySide(NSArray *players) {
 
 @interface FTLineupPitchView ()
 @property (nonatomic, strong) NSDictionary *team;
+@property (nonatomic, strong) NSDictionary *sofaPlayers;
 @end
 
 @implementation FTLineupPitchView
@@ -134,8 +141,67 @@ static NSArray *FTSortedBySide(NSArray *players) {
 }
 
 - (void)configureWithTeam:(NSDictionary *)team {
+    [self configureWithTeam:team sofaPlayers:nil];
+}
+
+- (void)configureWithTeam:(NSDictionary *)team sofaPlayers:(NSDictionary *)sofaPlayers {
     self.team = team;
+    self.sofaPlayers = sofaPlayers;
+    [self preloadFaces];
     [self setNeedsDisplay];
+}
+
+- (NSDictionary *)sofaInfoForPlayer:(NSDictionary *)player {
+    if (self.sofaPlayers.count == 0) {
+        return nil;
+    }
+    NSArray *candidates = @[player[@"name"] ?: @"", player[@"shortName"] ?: @"", player[@"lastName"] ?: @""];
+    for (NSString *candidate in candidates) {
+        NSString *key = [FTMatch normalizedName:candidate];
+        if (key.length && self.sofaPlayers[key]) {
+            return self.sofaPlayers[key];
+        }
+    }
+    NSString *name = player[@"name"];
+    if ([name isKindOfClass:[NSString class]]) {
+        NSArray *parts = [name componentsSeparatedByString:@" "];
+        if (parts.count > 1) {
+            NSString *key = [FTMatch normalizedName:parts.lastObject];
+            if (key.length && self.sofaPlayers[key]) {
+                return self.sofaPlayers[key];
+            }
+        }
+    }
+    return nil;
+}
+
+- (NSString *)faceURLForPlayer:(NSDictionary *)player {
+    NSDictionary *sofa = [self sofaInfoForPlayer:player];
+    NSString *url = sofa[@"imageURL"];
+    if ([url isKindOfClass:[NSString class]] && url.length) {
+        return url;
+    }
+    url = player[@"headshotURL"];
+    return ([url isKindOfClass:[NSString class]] && url.length) ? url : nil;
+}
+
+- (void)preloadFaces {
+    NSArray *starters = self.team[@"starters"];
+    if (![starters isKindOfClass:[NSArray class]]) {
+        return;
+    }
+    for (NSDictionary *player in starters) {
+        NSString *url = [self faceURLForPlayer:player];
+        if (url.length == 0) {
+            continue;
+        }
+        __weak FTLineupPitchView *weakSelf = self;
+        [FTLineupImageLoader loadImageAtURL:url completion:^(UIImage *image) {
+            if (image) {
+                [weakSelf setNeedsDisplay];
+            }
+        }];
+    }
 }
 
 - (void)drawRect:(CGRect)rect {
@@ -355,26 +421,86 @@ static NSArray *FTSortedBySide(NSArray *players) {
     }
 }
 
+static NSString *FTInitialsForName(NSString *name) {
+    if (![name isKindOfClass:[NSString class]] || name.length == 0) {
+        return @"?";
+    }
+    NSArray *parts = [name componentsSeparatedByString:@" "];
+    NSMutableString *initials = [NSMutableString string];
+    for (NSString *part in parts) {
+        if (part.length > 0 && initials.length < 2) {
+            [initials appendString:[[part substringToIndex:1] uppercaseString]];
+        }
+    }
+    if (initials.length == 0) {
+        return @"?";
+    }
+    return initials;
+}
+
+static UIColor *FTRatingColor(double value) {
+    if (value >= 7.0) {
+        return [UIColor colorWithRed:0.08 green:0.68 blue:0.30 alpha:1.0];
+    }
+    if (value >= 6.0) {
+        return [UIColor colorWithRed:0.86 green:0.57 blue:0.08 alpha:1.0];
+    }
+    return [UIColor colorWithRed:0.68 green:0.20 blue:0.20 alpha:1.0];
+}
+
 - (void)drawPlayer:(NSDictionary *)player atX:(CGFloat)x y:(CGFloat)y field:(CGRect)field {
     CGContextRef context = UIGraphicsGetCurrentContext();
-    CGFloat radius = 13.0;
+    CGFloat radius = 14.0;
     CGRect circle = CGRectMake(x - radius, y - radius, radius * 2, radius * 2);
 
-    CGContextSetFillColorWithColor(context, [UIColor colorWithWhite:0.06 alpha:0.94].CGColor);
-    CGContextFillEllipseInRect(context, circle);
-    CGContextSetStrokeColorWithColor(context, [UIColor colorWithWhite:1.0 alpha:0.9].CGColor);
+    NSDictionary *sofaInfo = [self sofaInfoForPlayer:player];
+    NSString *faceURL = [self faceURLForPlayer:player];
+    UIImage *face = [FTLineupImageLoader cachedImageForURL:faceURL];
+
+    if (face) {
+        CGContextSaveGState(context);
+        CGContextAddEllipseInRect(context, circle);
+        CGContextClip(context);
+        CGFloat scale = MAX(circle.size.width / face.size.width, circle.size.height / face.size.height);
+        CGSize scaled = CGSizeMake(face.size.width * scale, face.size.height * scale);
+        CGRect imageRect = CGRectMake(x - scaled.width / 2.0, y - scaled.height / 2.0,
+                                      scaled.width, scaled.height);
+        [face drawInRect:imageRect];
+        CGContextRestoreGState(context);
+    } else {
+        CGContextSetFillColorWithColor(context, [UIColor colorWithWhite:0.06 alpha:0.94].CGColor);
+        CGContextFillEllipseInRect(context, circle);
+
+        NSString *name = player[@"shortName"];
+        if (![name isKindOfClass:[NSString class]] || name.length == 0) {
+            name = player[@"name"];
+        }
+        NSString *initials = FTInitialsForName(name);
+        [[UIColor whiteColor] set];
+        [initials drawInRect:CGRectMake(x - radius, y - 6, radius * 2, 12)
+                    withFont:[FTTheme boldFont:9]
+               lineBreakMode:NSLineBreakByClipping
+                   alignment:NSTextAlignmentCenter];
+    }
+
+    CGContextSetStrokeColorWithColor(context, [UIColor colorWithWhite:1.0 alpha:0.92].CGColor);
     CGContextSetLineWidth(context, 1.5);
     CGContextStrokeEllipseInRect(context, circle);
 
-    NSString *jersey = player[@"jersey"];
-    if (![jersey isKindOfClass:[NSString class]] || jersey.length == 0) {
-        jersey = @"";
+    NSNumber *rating = sofaInfo[@"rating"];
+    if ([rating isKindOfClass:[NSNumber class]]) {
+        NSString *ratingText = [NSString stringWithFormat:@"%.1f", [rating doubleValue]];
+        UIColor *badgeColor = FTRatingColor([rating doubleValue]);
+        CGRect badge = CGRectMake(x + radius - 8, y - radius - 10, 23, 13);
+        UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:badge cornerRadius:3.0];
+        [badgeColor setFill];
+        [path fill];
+        [[UIColor whiteColor] set];
+        [ratingText drawInRect:CGRectMake(badge.origin.x, badge.origin.y + 1, badge.size.width, 11)
+                      withFont:[FTTheme boldFont:8]
+                 lineBreakMode:NSLineBreakByClipping
+                     alignment:NSTextAlignmentCenter];
     }
-    [[UIColor whiteColor] set];
-    [jersey drawInRect:CGRectMake(x - radius, y - 6, radius * 2, 12)
-              withFont:[FTTheme boldFont:10]
-         lineBreakMode:NSLineBreakByClipping
-             alignment:NSTextAlignmentCenter];
 
     NSString *name = player[@"shortName"];
     if (![name isKindOfClass:[NSString class]] || name.length == 0) {
@@ -384,7 +510,7 @@ static NSArray *FTSortedBySide(NSArray *players) {
         name = @"";
     }
     [[UIColor colorWithWhite:1.0 alpha:0.94] set];
-    [name drawInRect:CGRectMake(x - 34, y + radius + 1, 68, 10)
+    [name drawInRect:CGRectMake(x - 36, y + radius + 1, 72, 10)
             withFont:[FTTheme boldFont:7]
        lineBreakMode:NSLineBreakByTruncatingTail
            alignment:NSTextAlignmentCenter];
@@ -456,10 +582,6 @@ static NSArray *FTSortedBySide(NSArray *players) {
 
 #pragma mark - Player row
 
-@interface FTLineupImageLoader : NSObject
-+ (void)loadImageAtURL:(NSString *)url completion:(void (^)(UIImage *image))completion;
-@end
-
 @implementation FTLineupImageLoader
 
 + (NSMutableDictionary *)cache {
@@ -469,6 +591,14 @@ static NSArray *FTSortedBySide(NSArray *players) {
         cache = [NSMutableDictionary dictionary];
     });
     return cache;
+}
+
++ (UIImage *)cachedImageForURL:(NSString *)url {
+    if (url.length == 0) {
+        return nil;
+    }
+    id cached = [self cache][url];
+    return (cached && cached != [NSNull null]) ? cached : nil;
 }
 
 + (void)loadImageAtURL:(NSString *)url completion:(void (^)(UIImage *))completion {

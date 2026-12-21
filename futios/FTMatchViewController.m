@@ -737,7 +737,7 @@
             }
             FTLineupPitchView *pitch = (FTLineupPitchView *)[cell.contentView viewWithTag:77];
             pitch.frame = cell.contentView.bounds;
-            [pitch configureWithTeam:team];
+            [pitch configureWithTeam:team sofaPlayers:self.sofaPlayers];
             return cell;
         }
 

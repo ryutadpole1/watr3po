@@ -17,7 +17,7 @@
     textView.scrollEnabled = YES;
     textView.dataDetectorTypes = UIDataDetectorTypeLink;
     textView.contentInset = UIEdgeInsetsMake(16, 16, 16, 16);
-    textView.text = @"FutiOS 1.4.0\n"
+    textView.text = @"FutiOS 1.4.1\n"
                     @"Unofficial football scores for iOS 6.\n\n"
                     @"Scores, tables, lineups and match details are provided by ESPN. "
                     @"Lineups are shown on a pitch with formation and bench. "
