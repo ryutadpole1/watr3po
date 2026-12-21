@@ -8,6 +8,7 @@
 
 @interface FTStandingCell : UITableViewCell
 - (void)configureWithStanding:(FTStanding *)standing;
+- (void)configureWithStanding:(FTStanding *)standing highlighted:(BOOL)highlighted;
 @end
 
 @interface FTStatCell : UITableViewCell

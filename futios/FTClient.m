@@ -62,6 +62,31 @@
     [self getJSON:url completion:completion];
 }
 
+- (void)fetchTeamForTeam:(NSString *)teamId league:(NSString *)slug completion:(FTJSONCompletion)completion {
+    NSString *url = [NSString stringWithFormat:@"https://site.api.espn.com/apis/site/v2/sports/soccer/%@/teams/%@", slug, teamId];
+    [self getJSON:url completion:completion];
+}
+
+- (void)fetchCoreTeamForTeam:(NSString *)teamId league:(NSString *)slug completion:(FTJSONCompletion)completion {
+    NSString *url = [NSString stringWithFormat:@"https://sports.core.api.espn.com/v2/sports/soccer/leagues/%@/teams/%@", slug, teamId];
+    [self getJSON:url completion:completion];
+}
+
+- (void)fetchNewsForTeam:(NSString *)teamId league:(NSString *)slug completion:(FTJSONCompletion)completion {
+    NSString *url = [NSString stringWithFormat:@"https://site.api.espn.com/apis/site/v2/sports/soccer/%@/news?team=%@", slug, teamId];
+    [self getJSON:url completion:completion];
+}
+
+- (void)fetchTeamRosterForTeam:(NSString *)teamId league:(NSString *)slug completion:(FTJSONCompletion)completion {
+    NSString *url = [NSString stringWithFormat:@"https://site.web.api.espn.com/apis/common/v3/sports/soccer/%@/teams/%@/roster", slug, teamId];
+    [self getJSON:url completion:completion];
+}
+
+- (void)fetchTeamStatisticsForTeam:(NSString *)teamId league:(NSString *)slug season:(NSInteger)season completion:(FTJSONCompletion)completion {
+    NSString *url = [NSString stringWithFormat:@"https://sports.core.api.espn.com/v2/sports/soccer/leagues/%@/seasons/%ld/types/1/teams/%@/statistics", slug, (long)season, teamId];
+    [self getJSON:url completion:completion];
+}
+
 - (void)fetchPlayerResource:(NSString *)resource athleteId:(NSString *)athleteId completion:(FTJSONCompletion)completion {
     NSString *url = [NSString stringWithFormat:@"https://site.web.api.espn.com/apis/common/v3/sports/soccer/all/athletes/%@", athleteId];
     if (resource.length > 0) {

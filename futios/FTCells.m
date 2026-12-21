@@ -149,6 +149,10 @@
 }
 
 - (void)configureWithStanding:(FTStanding *)standing {
+    [self configureWithStanding:standing highlighted:NO];
+}
+
+- (void)configureWithStanding:(FTStanding *)standing highlighted:(BOOL)highlighted {
     self.rankLabel.text = [NSString stringWithFormat:@"%ld", (long)standing.rank];
     self.teamLabel.text = standing.team;
     self.playedLabel.text = standing.played;
@@ -157,7 +161,10 @@
     self.lossesLabel.text = standing.losses;
     self.gdLabel.text = standing.goalDiff;
     self.pointsLabel.text = standing.points;
-    self.pointsLabel.textColor = [FTTheme text];
+    self.backgroundColor = highlighted ? [FTTheme header] : [FTTheme cell];
+    self.contentView.backgroundColor = highlighted ? [FTTheme header] : [FTTheme cell];
+    self.teamLabel.textColor = highlighted ? [FTTheme accent] : [FTTheme text];
+    self.pointsLabel.textColor = highlighted ? [FTTheme accent] : [FTTheme text];
 }
 
 @end

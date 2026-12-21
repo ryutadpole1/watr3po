@@ -1,21 +1,26 @@
 #import "FTTeamViewController.h"
 #import "FTClient.h"
 #import "FTTheme.h"
-#import "FTCells.h"
+#import "FTImageLoader.h"
 #import "FTMatch.h"
-#import "FTMatchViewController.h"
+#import "FTNewsViewController.h"
+#import "FTTeamMatchesViewController.h"
+#import "FTTeamOverviewViewController.h"
+#import "FTTeamTableViewController.h"
+#import "FTTeamStatsViewController.h"
+#import "FTTeamTransfersViewController.h"
+#import "FTTeamSquadViewController.h"
+#import "FTTeamTrophiesViewController.h"
 
 @interface FTTeamViewController ()
 @property (nonatomic, strong) NSDictionary *club;
-@property (nonatomic, strong) NSMutableArray *upcoming;
-@property (nonatomic, strong) NSMutableArray *past;
-@property (nonatomic, strong) NSMutableSet *eventIds;
-@property (nonatomic, assign) NSInteger visiblePastCount;
-@property (nonatomic, assign) NSInteger currentSeasonYear;
-@property (nonatomic, assign) NSInteger nextSeasonYear;
-@property (nonatomic, assign) BOOL canLoadOlder;
+@property (nonatomic, strong) NSArray *rows;
+@property (nonatomic, strong) UIView *headerView;
+@property (nonatomic, strong) UIImageView *crestView;
+@property (nonatomic, strong) UILabel *nameLabel;
+@property (nonatomic, strong) UILabel *subtitleLabel;
+@property (nonatomic, strong) UILabel *recordLabel;
 @property (nonatomic, assign) BOOL loading;
-@property (nonatomic, assign) BOOL loadingOlder;
 @end
 
 @implementation FTTeamViewController
@@ -24,257 +29,216 @@
     self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         _club = club;
-        _upcoming = [NSMutableArray array];
-        _past = [NSMutableArray array];
-        _eventIds = [NSMutableSet set];
+        _rows = @[
+            @{@"title": @"Overview", @"subtitle": @"Club information and form"},
+            @{@"title": @"News", @"subtitle": @"Latest headlines"},
+            @{@"title": @"Matches", @"subtitle": @"Fixtures and results"},
+            @{@"title": @"Table", @"subtitle": @"League table or Champions League"},
+            @{@"title": @"Stats", @"subtitle": @"Season totals"},
+            @{@"title": @"Transfers", @"subtitle": @"Players in and out"},
+            @{@"title": @"Squad", @"subtitle": @"Players and positions"},
+            @{@"title": @"Trophies", @"subtitle": @"Honours and titles"}
+        ];
     }
     return self;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = self.club[@"name"] ?: @"Club";
+    self.title = self.club[@"name"] ?: self.club[@"displayName"] ?: @"Club";
     [FTTheme styleTableView:self.tableView];
-    self.tableView.rowHeight = 62;
-
-    self.refreshControl = [[UIRefreshControl alloc] init];
-    self.refreshControl.tintColor = [UIColor whiteColor];
-    [self.refreshControl addTarget:self action:@selector(load) forControlEvents:UIControlEventValueChanged];
-
+    self.tableView.rowHeight = 56;
+    [self buildHeader];
     [self load];
 }
 
-- (void)resetState {
-    [self.upcoming removeAllObjects];
-    [self.past removeAllObjects];
-    [self.eventIds removeAllObjects];
-    self.visiblePastCount = 0;
-    self.currentSeasonYear = 0;
-    self.nextSeasonYear = 0;
-    self.canLoadOlder = YES;
-    self.loadingOlder = NO;
+- (void)buildHeader {
+    CGFloat width = self.view.bounds.size.width;
+    self.headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 112)];
+    self.headerView.backgroundColor = [FTTheme header];
+    self.headerView.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+
+    self.crestView = [[UIImageView alloc] initWithFrame:CGRectMake(16, 18, 68, 68)];
+    self.crestView.contentMode = UIViewContentModeScaleAspectFit;
+    self.crestView.backgroundColor = [FTTheme cell];
+    [self.headerView addSubview:self.crestView];
+
+    self.nameLabel = [[UILabel alloc] initWithFrame:CGRectMake(96, 18, width - 112, 30)];
+    self.nameLabel.backgroundColor = [UIColor clearColor];
+    self.nameLabel.textColor = [FTTheme text];
+    self.nameLabel.font = [FTTheme boldFont:22];
+    self.nameLabel.adjustsFontSizeToFitWidth = YES;
+    self.nameLabel.minimumScaleFactor = 0.65;
+    [self.headerView addSubview:self.nameLabel];
+
+    self.subtitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(96, 49, width - 112, 20)];
+    self.subtitleLabel.backgroundColor = [UIColor clearColor];
+    self.subtitleLabel.textColor = [FTTheme muted];
+    self.subtitleLabel.font = [FTTheme font:12];
+    self.subtitleLabel.adjustsFontSizeToFitWidth = YES;
+    self.subtitleLabel.minimumScaleFactor = 0.7;
+    [self.headerView addSubview:self.subtitleLabel];
+
+    self.recordLabel = [[UILabel alloc] initWithFrame:CGRectMake(96, 70, width - 112, 20)];
+    self.recordLabel.backgroundColor = [UIColor clearColor];
+    self.recordLabel.textColor = [FTTheme accent];
+    self.recordLabel.font = [FTTheme boldFont:12];
+    [self.headerView addSubview:self.recordLabel];
+
+    self.tableView.tableHeaderView = self.headerView;
+    [self updateHeader];
 }
 
-- (NSString *)scheduleSlug {
-    NSString *slug = self.club[@"slug"];
-    if ([self.club[@"isNation"] boolValue] || [FTMatch isNationSlug:slug]) {
-        return @"all";
+- (NSString *)crestURL {
+    id logosObject = self.club[@"logos"];
+    if ([logosObject isKindOfClass:[NSArray class]]) {
+        for (NSDictionary *logo in logosObject) {
+            if ([logo isKindOfClass:[NSDictionary class]] && [logo[@"href"] isKindOfClass:[NSString class]]) {
+                return logo[@"href"];
+            }
+        }
     }
-    return slug.length ? slug : @"all";
+    id logo = self.club[@"logo"];
+    return [logo isKindOfClass:[NSString class]] ? logo : @"";
+}
+
+- (void)updateHeader {
+    NSString *name = self.club[@"displayName"] ?: self.club[@"name"] ?: @"";
+    self.nameLabel.text = name;
+    NSString *standing = self.club[@"standingSummary"];
+    BOOL nation = [self.club[@"isNation"] boolValue] || [FTMatch isNationSlug:self.club[@"slug"]];
+    if ([standing isKindOfClass:[NSString class]] && standing.length) {
+        self.subtitleLabel.text = standing;
+    } else {
+        self.subtitleLabel.text = nation ? @"National team" : @"Club profile";
+    }
+    NSString *record = self.club[@"recordSummary"];
+    self.recordLabel.text = [record isKindOfClass:[NSString class]] ? record : @"";
+
+    NSString *url = [self crestURL];
+    if (url.length) {
+        UIImage *cached = [FTImageLoader cachedImageForURL:url];
+        if (cached) {
+            self.crestView.image = cached;
+        } else {
+            [FTImageLoader loadImageAtURL:url completion:^(UIImage *image) {
+                if (image) {
+                    self.crestView.image = image;
+                }
+            }];
+        }
+    }
+}
+
+- (NSString *)dataSlug {
+    NSString *slug = self.club[@"slug"];
+    if (![slug isKindOfClass:[NSString class]] || slug.length == 0 || [slug isEqualToString:@"all"]) {
+        return ([self.club[@"isNation"] boolValue] || [FTMatch isNationSlug:slug]) ? @"fifa.world" : @"all";
+    }
+    return slug;
 }
 
 - (void)load {
-    if (self.loading || self.loadingOlder) {
-        [self.refreshControl endRefreshing];
+    if (self.loading) {
         return;
     }
     self.loading = YES;
-    [self resetState];
-    [self.tableView reloadData];
-
-    [[FTClient sharedClient] fetchTeamScheduleForTeam:self.club[@"id"]
-                                              league:[self scheduleSlug]
-                                          completion:^(id json, NSError *error) {
+    NSString *teamId = self.club[@"id"];
+    if (![teamId isKindOfClass:[NSString class]]) {
+        teamId = [teamId description];
+    }
+    [[FTClient sharedClient] fetchTeamForTeam:teamId league:[self dataSlug] completion:^(id json, NSError *error) {
         self.loading = NO;
-        [self.refreshControl endRefreshing];
-        if (error) {
-            [self showError:error];
-            [self updateBackground];
-            return;
+        if ([json isKindOfClass:[NSDictionary class]] && [json[@"team"] isKindOfClass:[NSDictionary class]]) {
+            NSMutableDictionary *merged = [self.club mutableCopy];
+            [merged addEntriesFromDictionary:json[@"team"]];
+            self.club = merged;
+            self.title = self.club[@"displayName"] ?: self.club[@"name"] ?: @"Club";
+            [self updateHeader];
         }
-        [self parseSchedule:json append:NO];
-        [self.tableView reloadData];
-        [self updateBackground];
     }];
-}
-
-- (void)parseSchedule:(NSDictionary *)json append:(BOOL)append {
-    if (![json isKindOfClass:[NSDictionary class]]) {
-        self.canLoadOlder = NO;
-        return;
-    }
-    if (!append) {
-        id seasonObject = json[@"season"];
-        NSDictionary *season = [seasonObject isKindOfClass:[NSDictionary class]] ? seasonObject : @{};
-        self.currentSeasonYear = [season[@"year"] integerValue];
-        if (self.currentSeasonYear <= 0) {
-            NSDateComponents *components = [[NSCalendar currentCalendar] components:NSYearCalendarUnit fromDate:[NSDate date]];
-            self.currentSeasonYear = [components year];
-        }
-        self.nextSeasonYear = self.currentSeasonYear - 1;
-    }
-
-    id eventsObject = json[@"events"];
-    NSArray *events = [eventsObject isKindOfClass:[NSArray class]] ? eventsObject : @[];
-    NSDate *now = [NSDate date];
-    NSInteger added = 0;
-
-    for (NSDictionary *event in events) {
-        if (![event isKindOfClass:[NSDictionary class]]) {
-            continue;
-        }
-        FTMatch *match = [FTMatch matchFromEvent:event];
-        if (!match.kickoff || match.eventId.length == 0) {
-            continue;
-        }
-        if ([self.eventIds containsObject:match.eventId]) {
-            continue;
-        }
-        [self.eventIds addObject:match.eventId];
-        if ([match.kickoff timeIntervalSinceDate:now] < -3600) {
-            [self.past addObject:match];
-            added++;
-        } else {
-            [self.upcoming addObject:match];
-        }
-    }
-
-    [self.upcoming sortUsingComparator:^NSComparisonResult(FTMatch *a, FTMatch *b) {
-        return [a.kickoff compare:b.kickoff];
-    }];
-    [self.past sortUsingComparator:^NSComparisonResult(FTMatch *a, FTMatch *b) {
-        return [b.kickoff compare:a.kickoff];
-    }];
-
-    if (!append) {
-        self.visiblePastCount = MIN((NSInteger)8, (NSInteger)self.past.count);
-    } else if (added > 0) {
-        self.visiblePastCount = MIN((NSInteger)self.past.count, self.visiblePastCount + 8);
-    }
-    self.canLoadOlder = (self.visiblePastCount < (NSInteger)self.past.count) || (self.nextSeasonYear >= 2000);
-}
-
-- (void)loadOlder {
-    if (self.loading || self.loadingOlder) {
-        return;
-    }
-    if (self.visiblePastCount < (NSInteger)self.past.count) {
-        self.visiblePastCount = MIN((NSInteger)self.past.count, self.visiblePastCount + 8);
-        self.canLoadOlder = (self.visiblePastCount < (NSInteger)self.past.count) || (self.nextSeasonYear >= 2000);
-        [self.tableView reloadData];
-        return;
-    }
-    if (self.nextSeasonYear < 2000) {
-        self.canLoadOlder = NO;
-        [self.tableView reloadData];
-        return;
-    }
-
-    self.loadingOlder = YES;
-    [self.tableView reloadData];
-    NSInteger season = self.nextSeasonYear;
-    [[FTClient sharedClient] fetchTeamScheduleForTeam:self.club[@"id"]
-                                              league:[self scheduleSlug]
-                                              season:season
-                                          completion:^(id json, NSError *error) {
-        self.loadingOlder = NO;
-        if (error) {
-            [self showError:error];
-            [self.tableView reloadData];
-            return;
-        }
-        self.nextSeasonYear = season - 1;
-        [self parseSchedule:json append:YES];
-        [self.tableView reloadData];
-        [self updateBackground];
-    }];
-}
-
-- (void)updateBackground {
-    if (self.upcoming.count == 0 && self.past.count == 0 && !self.canLoadOlder) {
-        UILabel *label = [[UILabel alloc] initWithFrame:self.tableView.bounds];
-        label.backgroundColor = [FTTheme background];
-        label.textColor = [FTTheme muted];
-        label.font = [FTTheme font:14];
-        label.textAlignment = NSTextAlignmentCenter;
-        label.text = @"No matches yet.";
-        self.tableView.backgroundView = label;
-    } else {
-        self.tableView.backgroundView = nil;
-    }
-}
-
-- (void)showError:(NSError *)error {
-    UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"FutiOS"
-                                                    message:error.localizedDescription
-                                                   delegate:nil
-                                          cancelButtonTitle:@"OK"
-                                          otherButtonTitles:nil];
-    [alert show];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 2;
+    return 1;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    if (section == 0) {
-        return self.upcoming.count;
-    }
-    return self.visiblePastCount + (self.canLoadOlder ? 1 : 0);
+    return self.rows.count;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    if ([self tableView:tableView numberOfRowsInSection:section] == 0) {
-        return nil;
-    }
-    return section == 0 ? @"UPCOMING" : @"RESULTS";
+    return @"CLUB PROFILE";
 }
 
 - (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
-    NSString *title = [self tableView:tableView titleForHeaderInSection:section];
-    if (!title) {
-        return nil;
-    }
     UIView *view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, tableView.bounds.size.width, 26)];
     view.backgroundColor = [FTTheme header];
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(14, 0, tableView.bounds.size.width - 28, 26)];
     label.font = [FTTheme boldFont:11];
     label.textColor = [FTTheme muted];
     label.backgroundColor = [UIColor clearColor];
-    label.text = title;
+    label.text = @"CLUB PROFILE";
     [view addSubview:label];
     return view;
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section {
-    return [self tableView:tableView numberOfRowsInSection:section] ? 26 : 0.01;
+    return 26;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (indexPath.section == 1 && indexPath.row >= self.visiblePastCount) {
-        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"loadOlder"];
-        if (!cell) {
-            cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"loadOlder"];
-            cell.backgroundColor = [FTTheme cell];
-            cell.contentView.backgroundColor = [FTTheme cell];
-            cell.textLabel.font = [FTTheme boldFont:12];
-            cell.textLabel.textColor = [FTTheme accent];
-            cell.textLabel.textAlignment = NSTextAlignmentCenter;
-        }
-        cell.textLabel.text = self.loadingOlder ? @"Loading older results…" : @"Load older results";
-        cell.selectionStyle = self.loadingOlder ? UITableViewCellSelectionStyleNone : UITableViewCellSelectionStyleGray;
-        return cell;
-    }
-
-    FTMatch *match = indexPath.section == 0 ? self.upcoming[indexPath.row] : self.past[indexPath.row];
-    FTMatchCell *cell = [tableView dequeueReusableCellWithIdentifier:@"match"];
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"profileRow"];
     if (!cell) {
-        cell = [[FTMatchCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"match"];
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"profileRow"];
+        cell.backgroundColor = [FTTheme cell];
+        cell.contentView.backgroundColor = [FTTheme cell];
+        cell.textLabel.font = [FTTheme boldFont:15];
+        cell.textLabel.textColor = [FTTheme text];
+        cell.detailTextLabel.font = [FTTheme font:11];
+        cell.detailTextLabel.textColor = [FTTheme muted];
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
-    [cell configureWithMatch:match];
+    NSDictionary *row = self.rows[indexPath.row];
+    cell.textLabel.text = row[@"title"];
+    cell.detailTextLabel.text = row[@"subtitle"];
     return cell;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.section == 1 && indexPath.row >= self.visiblePastCount) {
-        [self loadOlder];
-        return;
+    UIViewController *controller = nil;
+    switch (indexPath.row) {
+        case 0:
+            controller = [[FTTeamOverviewViewController alloc] initWithTeam:self.club];
+            break;
+        case 1:
+            controller = [[FTNewsViewController alloc] initWithTeam:self.club];
+            break;
+        case 2:
+            controller = [[FTTeamMatchesViewController alloc] initWithClub:self.club];
+            break;
+        case 3:
+            controller = [[FTTeamTableViewController alloc] initWithTeam:self.club];
+            break;
+        case 4:
+            controller = [[FTTeamStatsViewController alloc] initWithTeam:self.club];
+            break;
+        case 5:
+            controller = [[FTTeamTransfersViewController alloc] initWithTeam:self.club];
+            break;
+        case 6:
+            controller = [[FTTeamSquadViewController alloc] initWithTeam:self.club];
+            break;
+        case 7:
+            controller = [[FTTeamTrophiesViewController alloc] initWithTeam:self.club];
+            break;
+        default:
+            break;
     }
-    FTMatch *match = indexPath.section == 0 ? self.upcoming[indexPath.row] : self.past[indexPath.row];
-    FTMatchViewController *controller = [[FTMatchViewController alloc] initWithMatch:match];
-    [self.navigationController pushViewController:controller animated:YES];
+    if (controller) {
+        [self.navigationController pushViewController:controller animated:YES];
+    }
 }
 
 @end

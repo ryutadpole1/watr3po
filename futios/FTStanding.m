@@ -18,6 +18,8 @@
     id teamObject = entry[@"team"];
     NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
     standing.team = team[@"displayName"] ?: team[@"shortDisplayName"] ?: team[@"name"] ?: @"";
+    id teamId = team[@"id"];
+    standing.teamId = [teamId isKindOfClass:[NSString class]] ? teamId : [teamId description];
     standing.played = [self statInEntry:entry name:@"gamesPlayed"];
     standing.wins = [self statInEntry:entry name:@"wins"];
     standing.draws = [self statInEntry:entry name:@"ties"];

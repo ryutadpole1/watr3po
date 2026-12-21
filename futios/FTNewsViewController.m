@@ -5,9 +5,25 @@
 
 @interface FTNewsViewController ()
 @property (nonatomic, strong) NSArray *articles;
+@property (nonatomic, copy) NSString *teamId;
+@property (nonatomic, copy) NSString *leagueSlug;
 @end
 
 @implementation FTNewsViewController
+
+- (id)initWithTeam:(NSDictionary *)team {
+    self = [super initWithStyle:UITableViewStylePlain];
+    if (self) {
+        id teamId = team[@"id"];
+        _teamId = [teamId isKindOfClass:[NSString class]] ? teamId : [teamId description];
+        NSString *slug = team[@"slug"];
+        if (![slug isKindOfClass:[NSString class]] || slug.length == 0 || [slug isEqualToString:@"all"]) {
+            slug = @"fifa.world";
+        }
+        _leagueSlug = [slug copy];
+    }
+    return self;
+}
 
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -23,7 +39,7 @@
 }
 
 - (void)load {
-    [[FTClient sharedClient] fetchNewsWithCompletion:^(id json, NSError *error) {
+    FTJSONCompletion completion = ^(id json, NSError *error) {
         [self.refreshControl endRefreshing];
         if (error) {
             [self showError:error];
@@ -31,7 +47,12 @@
         }
         [self parseNews:json];
         [self.tableView reloadData];
-    }];
+    };
+    if (self.teamId.length > 0) {
+        [[FTClient sharedClient] fetchNewsForTeam:self.teamId league:self.leagueSlug completion:completion];
+    } else {
+        [[FTClient sharedClient] fetchNewsWithCompletion:completion];
+    }
 }
 
 - (void)parseNews:(NSDictionary *)json {
