@@ -4,31 +4,34 @@ Repo URL: `https://ryutadpole1.github.io/wat3ruse/`
 
 ## Packages
 
-- **wat3ruse Screen Recorder** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5).
+- **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app and a floating REC button.
 - **wat3ruse - Pinterest iOS 6 Fix** (`tweak/`) — source only; not currently in the package index.
 
 ## Structure
 
-- `screenrecorder/` — Theos source for the iOS 6 screen recorder (`Tweak.x`, `WRScreenRecorder.m`, `WROverlay.m`, `Makefile`, `control`, `WRScreenRecorder.plist`)
-- `tweak/` — Theos tweak source (`Tweak.x`, `Makefile`, `control`, `wat3ruse.plist`)
-- `debs/` — `.deb` packages go here (Cydia installs from this directory)
+- `screenrecorder/` — Theos source for watcord3r
+  - `Tweak.x`, `WRScreenRecorder.{h,m}`, `WROverlay.{h,m}` — SpringBoard tweak
+  - `app/` — watcord3r app (programmatic iOS 6 UI, icons, `Info.plist`)
+  - `Makefile`, `control`, `WRScreenRecorder.plist`, `build_linux.sh`
+- `tweak/` — Theos tweak source for the Pinterest iOS 8 fix
+- `debs/` — `.deb` packages installed by Cydia
 - `Packages` / `Packages.bz2` / `Packages.gz` — Cydia index generated with `dpkg-scanpackages`
 - `Release` — release metadata
 
-## Add the repo in Cydia/Sileo
+## Add the repo in Cydia
 
 1. Sources → Edit → Add → `https://ryutadpole1.github.io/wat3ruse/`
-2. Install **wat3ruse Screen Recorder**
-3. Respring SpringBoard after installation so MobileSubstrate loads the tweak.
+2. Install **watcord3r**
+3. Respring SpringBoard after installation so MobileSubstrate loads the tweak and the app icon appears.
 
-## Screen recorder usage
+## Using watcord3r
 
-- A floating red **REC** button appears at the top-right of SpringBoard. Drag it anywhere.
-- Tap **REC** to start. Recording begins after a one-second countdown so the toast is not captured.
-- Tap the **status bar** to stop. The video is saved to the Camera Roll (`.mp4`, H.264).
-- If SpringBoard cannot write to the Camera Roll, the file is kept in `/var/mobile/Media/DCIM/100APPLE`, `/var/mobile/Library/WRScreenRecorder`, or `/tmp/WRScreenRecorder` (the toast shows the directory).
+- Open **watcord3r** from the Home screen. The app has Start Recording, Stop & Save, and Cancel (with confirmation), an elapsed timer, the last recording path, and a toggle for the floating REC button.
+- Or tap the floating red **REC** button on SpringBoard. Recording starts after a one-second countdown so the toast is not captured.
+- Stop from the app, or tap the **status bar**. A **Save / Discard** panel appears after capture has stopped, so it is not in the video. Save finalizes the MP4; Discard deletes it. If you do nothing, it auto-saves after 15 seconds.
+- Videos are H.264 `.mp4` in the Camera Roll. If SpringBoard cannot write to the Camera Roll, the file is kept in `/var/mobile/Media/DCIM/100APPLE`, `/var/mobile/Library/WRScreenRecorder`, or `/tmp/WRScreenRecorder` (the toast shows the directory).
 
-The recorder renders the display through `CARenderServerRenderDisplay` into an IOSurface and encodes with `AVAssetWriter`. No private headers are required.
+The app and tweak share state through `CFPreferences` and Darwin notifications. The recorder runs in SpringBoard so it can capture the whole display with `CARenderServerRenderDisplay` and encode with `AVAssetWriter`; no private headers are required.
 
 ## Building
 
@@ -52,7 +55,7 @@ cd screenrecorder
 ./build_linux.sh
 ```
 
-`build_linux.sh` runs `make FINALPACKAGE=1 TARGET_STRIP=: TARGET_CODESIGN=`, signs the unstripped fat binary with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz) (Theos' `make package` hangs in `fakeroot-sysv` here). The Makefile selects the 6.1 SDK and the cctools linker on Linux automatically. ld64 242 cannot read `.tbd` stubs, so `$THEOS/vendor/lib/CydiaSubstrate.framework/CydiaSubstrate` must be a real (stub) dylib. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
+`build_linux.sh` builds the tweak and the app with `TARGET_STRIP=: TARGET_CODESIGN=`, signs both with `ldid -S`, and builds the `.deb` with `dpkg-deb -Zgzip --root-owner-group` (iOS 6's dpkg cannot read xz; Theos' `make package` hangs in `fakeroot-sysv` here). The Makefiles select the 6.1 SDK and the cctools linker on Linux automatically. ld64 242 cannot read `.tbd` stubs, so `$THEOS/vendor/lib/CydiaSubstrate.framework/CydiaSubstrate` must be a real (stub) dylib. Do not strip before signing: `llvm-strip` leaves an overlapping `LC_CODE_SIGNATURE` that `ldid` cannot replace.
 
 ## ⚠️ Token safety
 

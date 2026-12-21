@@ -1,15 +1,15 @@
 Package: com.wat3ruse.screenrecorder
-Version: 1.0.2
+Version: 1.1.0
 Architecture: iphoneos-arm
 Maintainer: ryutadpole1
 Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
-Filename: debs/com.wat3ruse.screenrecorder_1.0.2_iphoneos-arm.deb
-Size: 37302
-MD5sum: 5c5ca512b9ceed102c01a7c2ebda6f69
-SHA1: fbe27b45bdbe87044881c0e2a4b29fd46476e686
-SHA256: f7c661011d88fd9697d47c76dbce482b8d01d3febf935785dfbc9b27d374bdb5
+Filename: debs/com.wat3ruse.screenrecorder_1.1.0_iphoneos-arm.deb
+Size: 68730
+MD5sum: 4f81281cb97f1517eda9aa478a3d0291
+SHA1: fe9f730ad68b42ca2d9bafd1cb28d0e932abbce6
+SHA256: 005e48d93d42cdb60587ba6a40feb2560e888f8a011f2d73866047afb61fa5eb
 Section: Tweaks
-Description: Record the iOS 6 screen to an MP4 video. Tap the floating REC button to start, then tap the status bar to stop. Videos are saved to the Camera Roll.
+Description: watcord3r records the iOS 6 screen to an MP4 video. Start from the app or the floating REC button. Stop saves the video; Cancel discards it.
 Author: ryutadpole1
-Name: wat3ruse Screen Recorder
+Name: watcord3r
 

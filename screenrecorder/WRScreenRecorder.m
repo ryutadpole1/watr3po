@@ -13,6 +13,9 @@
 
 typedef struct __WRIOSurface *WRIOSurfaceRef;
 
+static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
+static NSString *const WRStateChangedNotification = @"com.wat3ruse.screenrecorder.stateChanged";
+
 static WRIOSurfaceRef (*WRIOSurfaceCreate)(CFDictionaryRef);
 static kern_return_t (*WRIOSurfaceLock)(WRIOSurfaceRef, uint32_t, uint32_t *);
 static kern_return_t (*WRIOSurfaceUnlock)(WRIOSurfaceRef, uint32_t, uint32_t *);
@@ -21,6 +24,19 @@ static size_t (*WRIOSurfaceGetBytesPerRow)(WRIOSurfaceRef);
 static void (*WRCARenderServerRenderDisplay)(mach_port_t, CFStringRef, WRIOSurfaceRef, int, int);
 
 static const int WRFramesPerSecond = 24;
+
+static void WRSetPreference(NSString *key, id value) {
+    CFPreferencesSetAppValue((__bridge CFStringRef)key,
+                             (__bridge CFPropertyListRef)value,
+                             (__bridge CFStringRef)WRPrefsSuite);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)WRPrefsSuite);
+}
+
+static void WRPostStateChanged(void) {
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                         (__bridge CFStringRef)WRStateChangedNotification,
+                                         NULL, NULL, true);
+}
 
 static BOOL WRLoadPrivateSymbols(void) {
     if (WRIOSurfaceCreate && WRCARenderServerRenderDisplay) {
@@ -54,6 +70,10 @@ static BOOL WRLoadPrivateSymbols(void) {
     BOOL _isRecording;
     BOOL _pendingStart;
     BOOL _stopping;
+    BOOL _reviewing;
+    BOOL _cancelRequested;
+    BOOL _askAfterStop;
+    NSUInteger _startGeneration;
 
     WRIOSurfaceRef _surface;
     size_t _captureWidth;
@@ -68,6 +88,7 @@ static BOOL WRLoadPrivateSymbols(void) {
     NSString *_outputPath;
 
     CFTimeInterval _startTime;
+    CFAbsoluteTime _startedAtWall;
     dispatch_queue_t _captureQueue;
 }
 
@@ -88,36 +109,89 @@ static BOOL WRLoadPrivateSymbols(void) {
     return self;
 }
 
+#pragma mark - State
+
 - (BOOL)isRecording {
     @synchronized (self) {
         return _isRecording || _pendingStart;
     }
 }
 
+- (BOOL)isBusy {
+    @synchronized (self) {
+        return _isRecording || _pendingStart || _reviewing || _writer != nil;
+    }
+}
+
+- (void)_publishState:(NSString *)state message:(NSString *)message path:(NSString *)path {
+    WRSetPreference(@"state", state);
+    WRSetPreference(@"message", message ?: @"");
+    WRSetPreference(@"startedAt", @(_startedAtWall));
+    WRSetPreference(@"lastPath", path ?: @"");
+    WRSetPreference(@"updatedAt", @(CFAbsoluteTimeGetCurrent()));
+    WRPostStateChanged();
+}
+
+- (void)_resetSession {
+    @synchronized (self) {
+        _isRecording = NO;
+        _pendingStart = NO;
+        _stopping = NO;
+        _reviewing = NO;
+        _cancelRequested = NO;
+        _askAfterStop = NO;
+        _startedAtWall = 0;
+    }
+    if (_surface) {
+        CFRelease(_surface);
+        _surface = NULL;
+    }
+}
+
+#pragma mark - Commands
+
 - (void)toggleRecording {
-    if ([self isRecording]) {
+    BOOL reviewing = NO;
+    BOOL recording = NO;
+    @synchronized (self) {
+        reviewing = _reviewing;
+        recording = _isRecording && !_stopping;
+    }
+    if (reviewing) {
+        [self saveRecording];
+        return;
+    }
+    if (recording) {
         [self stopRecording];
-    } else {
+        return;
+    }
+    if (![self isBusy]) {
         [self startRecording];
     }
 }
 
 - (void)startRecording {
+    NSUInteger generation = 0;
     @synchronized (self) {
-        if (_isRecording || _pendingStart) {
+        if (_isRecording || _pendingStart || _reviewing || _writer != nil) {
             return;
         }
         _pendingStart = YES;
+        _stopping = NO;
+        _cancelRequested = NO;
+        _askAfterStop = NO;
+        _startGeneration++;
+        generation = _startGeneration;
     }
 
+    [self _publishState:@"starting" message:nil path:nil];
     [[WROverlay sharedOverlay] hideIdleButton];
-    [[WROverlay sharedOverlay] showToast:@"Recording starts in 1 second"];
+    [[WROverlay sharedOverlay] showToast:@"Recording starts in 1 second\nTap the status bar to stop"];
 
-    // The countdown toast must be off-screen before the first frame is captured.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         BOOL proceed = NO;
         @synchronized (self) {
-            if (_pendingStart) {
+            if (_pendingStart && _startGeneration == generation) {
                 _pendingStart = NO;
                 proceed = YES;
             }
@@ -128,6 +202,7 @@ static BOOL WRLoadPrivateSymbols(void) {
         [[WROverlay sharedOverlay] hideToast];
 
         if (![self _setup]) {
+            [self _publishState:@"error" message:@"Could not start the recorder" path:nil];
             [[WROverlay sharedOverlay] showToast:@"Could not start the recorder"];
             [[WROverlay sharedOverlay] showIdleButton];
             return;
@@ -136,8 +211,12 @@ static BOOL WRLoadPrivateSymbols(void) {
         @synchronized (self) {
             _isRecording = YES;
             _stopping = NO;
+            _cancelRequested = NO;
+            _askAfterStop = NO;
+            _startedAtWall = CFAbsoluteTimeGetCurrent();
         }
-        // Let the toast window disappear from the display before capturing frame zero.
+        [self _publishState:@"recording" message:nil path:nil];
+
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [[WROverlay sharedOverlay] showStopArea];
             [self _runCaptureLoop];
@@ -146,23 +225,118 @@ static BOOL WRLoadPrivateSymbols(void) {
 }
 
 - (void)stopRecording {
+    BOOL pending = NO;
+    BOOL reviewing = NO;
     @synchronized (self) {
         if (_pendingStart) {
             _pendingStart = NO;
+            _startGeneration++;
+            pending = YES;
+        } else if (_reviewing && _writer) {
+            _reviewing = NO;
+            reviewing = YES;
+        } else if (_isRecording && !_stopping) {
+            _isRecording = NO;
+            _stopping = YES;
+            _cancelRequested = NO;
+            _askAfterStop = NO;
+        } else {
             return;
         }
-        if (!_isRecording || _stopping) {
-            return;
-        }
-        _stopping = YES;
-        _isRecording = NO;
+    }
+
+    if (pending) {
+        [[WROverlay sharedOverlay] hideToast];
+        [self _publishState:@"idle" message:@"Recording cancelled" path:nil];
+        [[WROverlay sharedOverlay] showIdleButton];
+        return;
+    }
+    if (reviewing) {
+        [[WROverlay sharedOverlay] hideReviewPanel];
+        [self _finalizeEncoding];
+        return;
     }
 
     [[WROverlay sharedOverlay] hideStopArea];
-    // Give the capture loop a moment to stop before the toast is drawn on screen.
+    [self _publishState:@"saving" message:nil path:_outputPath];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [[WROverlay sharedOverlay] showToast:@"Saving video"];
     });
+}
+
+- (void)stopRecordingForReview {
+    @synchronized (self) {
+        if (!_isRecording || _stopping) {
+            return;
+        }
+        _isRecording = NO;
+        _stopping = YES;
+        _cancelRequested = NO;
+        _askAfterStop = YES;
+    }
+
+    [[WROverlay sharedOverlay] hideStopArea];
+    [self _publishState:@"stopping" message:nil path:_outputPath];
+}
+
+- (void)cancelRecording {
+    BOOL pending = NO;
+    BOOL reviewing = NO;
+    @synchronized (self) {
+        if (_pendingStart) {
+            _pendingStart = NO;
+            _startGeneration++;
+            pending = YES;
+        } else if (_reviewing && _writer) {
+            _reviewing = NO;
+            reviewing = YES;
+        } else if (_isRecording && !_stopping) {
+            _isRecording = NO;
+            _stopping = YES;
+            _cancelRequested = YES;
+            _askAfterStop = NO;
+        } else {
+            return;
+        }
+    }
+
+    [[WROverlay sharedOverlay] hideStopArea];
+    [[WROverlay sharedOverlay] hideReviewPanel];
+
+    if (pending) {
+        [[WROverlay sharedOverlay] hideToast];
+        [self _publishState:@"cancelled" message:@"Recording cancelled" path:nil];
+        [[WROverlay sharedOverlay] showIdleButton];
+        return;
+    }
+    if (reviewing) {
+        [self _cancelEncoding];
+        return;
+    }
+
+    [self _publishState:@"cancelling" message:nil path:_outputPath];
+}
+
+- (void)saveRecording {
+    @synchronized (self) {
+        if (!_reviewing || !_writer) {
+            return;
+        }
+        _reviewing = NO;
+    }
+    [[WROverlay sharedOverlay] hideReviewPanel];
+    [self _finalizeEncoding];
+}
+
+- (void)discardRecording {
+    @synchronized (self) {
+        if (!_reviewing || !_writer) {
+            return;
+        }
+        _reviewing = NO;
+    }
+    [[WROverlay sharedOverlay] hideReviewPanel];
+    [self _cancelEncoding];
 }
 
 #pragma mark - Setup
@@ -381,7 +555,7 @@ static BOOL WRLoadPrivateSymbols(void) {
         }
 
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self _finishEncoding];
+            [self _captureStopped];
         });
     });
 }
@@ -425,49 +599,108 @@ static BOOL WRLoadPrivateSymbols(void) {
 
 #pragma mark - Finish
 
-- (void)_finishEncoding {
-    AVAssetWriter *writer = _writer;
-    NSString *path = _outputPath;
-
-    [_input markAsFinished];
-    _input = nil;
-    _adaptor = nil;
-    _writer = nil;
-    _outputPath = nil;
+- (void)_captureStopped {
     if (_surface) {
         CFRelease(_surface);
         _surface = NULL;
     }
 
+    BOOL cancel = NO;
+    BOOL review = NO;
+    @synchronized (self) {
+        cancel = _cancelRequested;
+        review = _askAfterStop;
+        _stopping = NO;
+    }
+
+    if (cancel) {
+        [self _cancelEncoding];
+        return;
+    }
+    if (review) {
+        @synchronized (self) {
+            _reviewing = YES;
+        }
+        [self _publishState:@"review" message:@"Save or discard this recording" path:_outputPath];
+        [[WROverlay sharedOverlay] showReviewPanel];
+        return;
+    }
+    [self _finalizeEncoding];
+}
+
+- (void)_finalizeEncoding {
+    AVAssetWriter *writer = nil;
+    AVAssetWriterInput *input = nil;
+    NSString *path = nil;
+    @synchronized (self) {
+        writer = _writer;
+        input = _input;
+        path = _outputPath;
+        _writer = nil;
+        _input = nil;
+        _adaptor = nil;
+        _outputPath = nil;
+        _reviewing = NO;
+    }
+
+    if (!writer) {
+        [self _resetSession];
+        return;
+    }
+
+    [self _publishState:@"saving" message:nil path:path];
+    [input markAsFinished];
     [writer finishWritingWithCompletionHandler:^{
         dispatch_async(dispatch_get_main_queue(), ^{
-            [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @0644}
-                                             ofItemAtPath:path
-                                                    error:NULL];
-
             if (writer.status == AVAssetWriterStatusCompleted) {
+                [self _publishState:@"saved" message:@"Saved to Camera Roll" path:path];
                 UISaveVideoAtPathToSavedPhotosAlbum(path, self,
                     @selector(video:didFinishSavingWithError:contextInfo:), NULL);
             } else {
                 NSLog(@"[WRScreenRecorder] writing failed: %@", writer.error);
+                [self _publishState:@"error" message:@"Recording failed" path:path];
                 [[WROverlay sharedOverlay] showToast:@"Recording failed"];
                 [[WROverlay sharedOverlay] showIdleButton];
             }
-
-            @synchronized (self) {
-                _isRecording = NO;
-                _stopping = NO;
-            }
+            [self _resetSession];
         });
     }];
+}
+
+- (void)_cancelEncoding {
+    AVAssetWriter *writer = nil;
+    NSString *path = nil;
+    @synchronized (self) {
+        writer = _writer;
+        path = _outputPath;
+        _writer = nil;
+        _input = nil;
+        _adaptor = nil;
+        _outputPath = nil;
+        _reviewing = NO;
+    }
+
+    if (writer && writer.status == AVAssetWriterStatusWriting) {
+        [writer cancelWriting];
+    }
+    if (path) {
+        [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
+    }
+
+    [self _publishState:@"cancelled" message:@"Recording discarded" path:nil];
+    [[WROverlay sharedOverlay] hideReviewPanel];
+    [[WROverlay sharedOverlay] showIdleButton];
+    [self _resetSession];
 }
 
 - (void)video:(NSString *)videoPath didFinishSavingWithError:(NSError *)error contextInfo:(void *)contextInfo {
     if (error) {
         NSLog(@"[WRScreenRecorder] Camera Roll import failed: %@", error);
-        [[WROverlay sharedOverlay] showToast:[NSString stringWithFormat:@"Saved to %@",
-            [videoPath stringByDeletingLastPathComponent]]];
+        NSString *directory = [videoPath stringByDeletingLastPathComponent];
+        [self _publishState:@"saved" message:[NSString stringWithFormat:@"Saved to %@", directory] path:videoPath];
+        [[WROverlay sharedOverlay] showToast:[NSString stringWithFormat:@"Saved to %@", directory]];
     } else {
+        [self _publishState:@"saved" message:@"Saved to Camera Roll" path:videoPath];
         [[WROverlay sharedOverlay] showToast:@"Saved to Camera Roll"];
     }
     [[WROverlay sharedOverlay] showIdleButton];

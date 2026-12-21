@@ -5,6 +5,10 @@
 #import <QuartzCore/QuartzCore.h>
 
 static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCenter";
+static NSString *const WRPrefsSuite = @"com.wat3ruse.screenrecorder";
+
+@interface WROverlay () <UIAlertViewDelegate>
+@end
 
 @implementation WROverlay {
     UIWindow *_buttonWindow;
@@ -13,6 +17,12 @@ static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCente
     UIWindow *_toastWindow;
     UILabel *_toastLabel;
     NSTimer *_toastTimer;
+
+    UIWindow *_reviewWindow;
+    UIView *_reviewPanel;
+    UILabel *_reviewCountdownLabel;
+    NSTimer *_reviewTimer;
+    NSInteger _reviewSecondsLeft;
 }
 
 + (instancetype)sharedOverlay {
@@ -24,8 +34,35 @@ static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCente
     return overlay;
 }
 
+- (BOOL)_overlayEnabled {
+    CFPropertyListRef value = CFPreferencesCopyAppValue(CFSTR("overlayEnabled"),
+                                                        (__bridge CFStringRef)WRPrefsSuite);
+    if (!value) {
+        return YES;
+    }
+    BOOL enabled = [(__bridge NSNumber *)value boolValue];
+    CFRelease(value);
+    return enabled;
+}
+
+- (void)reloadOverlaySetting {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if ([self _overlayEnabled]) {
+            [self showIdleButton];
+        } else {
+            _buttonWindow.hidden = YES;
+        }
+    });
+}
+
 - (void)showIdleButton {
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (![self _overlayEnabled]) {
+            return;
+        }
+        if ([[WRScreenRecorder sharedRecorder] isBusy]) {
+            return;
+        }
         [self _buildWindows];
         _buttonWindow.hidden = NO;
     });
@@ -50,6 +87,61 @@ static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCente
     });
 }
 
+#pragma mark - Review panel
+
+- (void)showReviewPanel {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self _buildWindows];
+        _reviewSecondsLeft = 15;
+        _reviewCountdownLabel.text = @"Auto-save in 15s";
+        _reviewWindow.hidden = NO;
+        [_reviewTimer invalidate];
+        _reviewTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
+                                                        target:self
+                                                      selector:@selector(_reviewTick:)
+                                                      userInfo:nil
+                                                       repeats:YES];
+    });
+}
+
+- (void)hideReviewPanel {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [_reviewTimer invalidate];
+        _reviewTimer = nil;
+        _reviewWindow.hidden = YES;
+    });
+}
+
+- (void)_reviewTick:(NSTimer *)timer {
+    _reviewSecondsLeft--;
+    if (_reviewSecondsLeft <= 0) {
+        [timer invalidate];
+        _reviewTimer = nil;
+        [[WRScreenRecorder sharedRecorder] saveRecording];
+        return;
+    }
+    _reviewCountdownLabel.text = [NSString stringWithFormat:@"Auto-save in %ds", _reviewSecondsLeft];
+}
+
+- (void)_reviewSaveTapped {
+    [[WRScreenRecorder sharedRecorder] saveRecording];
+}
+
+- (void)_reviewDiscardTapped {
+    UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Discard recording?"
+                                                    message:@"This video will be deleted."
+                                                   delegate:self
+                                          cancelButtonTitle:@"Keep"
+                                          otherButtonTitles:@"Discard", nil];
+    [alert show];
+}
+
+- (void)alertView:(UIAlertView *)alertView clickedButtonAtIndex:(NSInteger)buttonIndex {
+    if (buttonIndex == 1) {
+        [[WRScreenRecorder sharedRecorder] discardRecording];
+    }
+}
+
 #pragma mark - Windows
 
 - (void)_buildWindows {
@@ -66,8 +158,8 @@ static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCente
     center.y = MAX(side / 2.0 + 2.0, MIN(screen.size.height - side / 2.0 - 2.0, center.y));
 
     _buttonWindow = [[UIWindow alloc] initWithFrame:CGRectMake(center.x - side / 2.0,
-                                                               center.y - side / 2.0,
-                                                               side, side)];
+                                                                center.y - side / 2.0,
+                                                                side, side)];
     _buttonWindow.windowLevel = UIWindowLevelAlert + 1;
     _buttonWindow.backgroundColor = [UIColor clearColor];
     _buttonWindow.opaque = NO;
@@ -122,6 +214,73 @@ static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCente
     _toastLabel.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [toastBackground addSubview:_toastLabel];
     [_toastWindow addSubview:toastBackground];
+
+    _reviewWindow = [[UIWindow alloc] initWithFrame:screen];
+    _reviewWindow.windowLevel = UIWindowLevelAlert + 3;
+    _reviewWindow.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.55];
+    _reviewWindow.opaque = NO;
+    _reviewWindow.hidden = YES;
+
+    CGFloat panelWidth = MIN(320.0, screen.size.width - 40.0);
+    CGFloat panelHeight = 226.0;
+    _reviewPanel = [[UIView alloc] initWithFrame:CGRectMake((screen.size.width - panelWidth) / 2.0,
+                                                            (screen.size.height - panelHeight) / 2.0,
+                                                            panelWidth, panelHeight)];
+    _reviewPanel.backgroundColor = [UIColor colorWithWhite:0.12 alpha:0.98];
+    _reviewPanel.layer.cornerRadius = 16.0;
+    _reviewPanel.layer.borderWidth = 1.0;
+    _reviewPanel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.15].CGColor;
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16.0, 18.0, panelWidth - 32.0, 26.0)];
+    title.backgroundColor = [UIColor clearColor];
+    title.textColor = [UIColor whiteColor];
+    title.font = [UIFont boldSystemFontOfSize:20.0];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.text = @"Recording finished";
+    [_reviewPanel addSubview:title];
+
+    UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(20.0, 50.0, panelWidth - 40.0, 40.0)];
+    subtitle.backgroundColor = [UIColor clearColor];
+    subtitle.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
+    subtitle.font = [UIFont systemFontOfSize:14.0];
+    subtitle.textAlignment = NSTextAlignmentCenter;
+    subtitle.numberOfLines = 2;
+    subtitle.text = @"Save to the Camera Roll or discard this video?";
+    [_reviewPanel addSubview:subtitle];
+
+    _reviewCountdownLabel = [[UILabel alloc] initWithFrame:CGRectMake(20.0, 94.0, panelWidth - 40.0, 18.0)];
+    _reviewCountdownLabel.backgroundColor = [UIColor clearColor];
+    _reviewCountdownLabel.textColor = [UIColor colorWithRed:1.0 green:0.62 blue:0.15 alpha:1.0];
+    _reviewCountdownLabel.font = [UIFont systemFontOfSize:13.0];
+    _reviewCountdownLabel.textAlignment = NSTextAlignmentCenter;
+    _reviewCountdownLabel.text = @"Auto-save in 15s";
+    [_reviewPanel addSubview:_reviewCountdownLabel];
+
+    CGFloat buttonY = 132.0;
+    CGFloat buttonHeight = 50.0;
+    CGFloat buttonWidth = (panelWidth - 52.0) / 2.0;
+
+    UIButton *saveButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    saveButton.frame = CGRectMake(18.0, buttonY, buttonWidth, buttonHeight);
+    saveButton.backgroundColor = [UIColor colorWithRed:0.13 green:0.65 blue:0.27 alpha:1.0];
+    saveButton.layer.cornerRadius = 10.0;
+    saveButton.titleLabel.font = [UIFont boldSystemFontOfSize:17.0];
+    [saveButton setTitle:@"Save" forState:UIControlStateNormal];
+    [saveButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [saveButton addTarget:self action:@selector(_reviewSaveTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_reviewPanel addSubview:saveButton];
+
+    UIButton *discardButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    discardButton.frame = CGRectMake(34.0 + buttonWidth, buttonY, buttonWidth, buttonHeight);
+    discardButton.backgroundColor = [UIColor colorWithRed:0.80 green:0.12 blue:0.12 alpha:1.0];
+    discardButton.layer.cornerRadius = 10.0;
+    discardButton.titleLabel.font = [UIFont boldSystemFontOfSize:17.0];
+    [discardButton setTitle:@"Discard" forState:UIControlStateNormal];
+    [discardButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [discardButton addTarget:self action:@selector(_reviewDiscardTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_reviewPanel addSubview:discardButton];
+
+    [_reviewWindow addSubview:_reviewPanel];
 }
 
 - (CGPoint)_savedButtonCenterWithDefault:(CGPoint)fallback {
@@ -157,7 +316,7 @@ static NSString *const WRButtonCenterDefaultsKey = @"WRScreenRecorderButtonCente
 }
 
 - (void)_stopTapped {
-    [[WRScreenRecorder sharedRecorder] stopRecording];
+    [[WRScreenRecorder sharedRecorder] stopRecordingForReview];
 }
 
 #pragma mark - Toast
