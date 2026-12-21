@@ -39,7 +39,9 @@
     segments.frame = CGRectMake(10, 6, width - 20, 32);
     segments.selectedSegmentIndex = 1;
     segments.segmentedControlStyle = UISegmentedControlStyleBar;
-    segments.tintColor = [FTTheme accent];
+    segments.tintColor = [FTTheme bar];
+    [segments setTitleTextAttributes:@{UITextAttributeTextColor: [UIColor whiteColor]} forState:UIControlStateNormal];
+    [segments setTitleTextAttributes:@{UITextAttributeTextColor: [UIColor whiteColor]} forState:UIControlStateSelected];
     [segments addTarget:self action:@selector(dateChanged:) forControlEvents:UIControlEventValueChanged];
     [header addSubview:segments];
     self.tableView.tableHeaderView = header;

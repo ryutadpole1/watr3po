@@ -261,3 +261,63 @@
 }
 
 @end
+
+@interface FTNewsCell ()
+@property (nonatomic, strong) UILabel *headlineLabel;
+@property (nonatomic, strong) UILabel *summaryLabel;
+@property (nonatomic, strong) UILabel *metaLabel;
+@end
+
+@implementation FTNewsCell
+
+- (id)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (self) {
+        self.backgroundColor = [FTTheme cell];
+        self.contentView.backgroundColor = [FTTheme cell];
+        self.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        UIView *selected = [[UIView alloc] init];
+        selected.backgroundColor = [FTTheme header];
+        self.selectedBackgroundView = selected;
+
+        _headlineLabel = [[UILabel alloc] init];
+        _headlineLabel.font = [FTTheme boldFont:14];
+        _headlineLabel.textColor = [FTTheme text];
+        _headlineLabel.backgroundColor = [UIColor clearColor];
+        _headlineLabel.numberOfLines = 2;
+
+        _summaryLabel = [[UILabel alloc] init];
+        _summaryLabel.font = [FTTheme font:11];
+        _summaryLabel.textColor = [FTTheme muted];
+        _summaryLabel.backgroundColor = [UIColor clearColor];
+        _summaryLabel.numberOfLines = 2;
+
+        _metaLabel = [[UILabel alloc] init];
+        _metaLabel.font = [FTTheme font:9];
+        _metaLabel.textColor = [FTTheme barTint];
+        _metaLabel.backgroundColor = [UIColor clearColor];
+        _metaLabel.adjustsFontSizeToFitWidth = YES;
+        _metaLabel.minimumScaleFactor = 0.8;
+
+        [self.contentView addSubview:_headlineLabel];
+        [self.contentView addSubview:_summaryLabel];
+        [self.contentView addSubview:_metaLabel];
+    }
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = self.contentView.bounds.size.width;
+    self.headlineLabel.frame = CGRectMake(14, 8, width - 44, 38);
+    self.summaryLabel.frame = CGRectMake(14, 48, width - 44, 30);
+    self.metaLabel.frame = CGRectMake(14, 80, width - 44, 14);
+}
+
+- (void)configureWithArticle:(NSDictionary *)article {
+    self.headlineLabel.text = article[@"headline"];
+    self.summaryLabel.text = article[@"summary"];
+    self.metaLabel.text = article[@"meta"];
+}
+
+@end

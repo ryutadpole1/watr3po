@@ -16,3 +16,7 @@
 
 @interface FTStandingsHeaderView : UIView
 @end
+
+@interface FTNewsCell : UITableViewCell
+- (void)configureWithArticle:(NSDictionary *)article;
+@end

@@ -12,7 +12,7 @@ endif
 include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = FutiOS
-FutiOS_FILES = main.m FTAppDelegate.m FTTheme.m FTHTTP.m FTClient.m FTMatch.m FTStanding.m FTCells.m FTScoresViewController.m FTMatchViewController.m FTLeaguesViewController.m FTStandingsViewController.m FTInfoViewController.m
+FutiOS_FILES = main.m FTAppDelegate.m FTTheme.m FTHTTP.m FTClient.m FTMatch.m FTStanding.m FTCells.m FTFollowStore.m FTScoresViewController.m FTMatchViewController.m FTLeaguesViewController.m FTStandingsViewController.m FTFollowViewController.m FTAddClubViewController.m FTTeamViewController.m FTRandomLeagueViewController.m FTNewsViewController.m FTTVViewController.m FTInfoViewController.m
 FutiOS_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 FutiOS_FRAMEWORKS = UIKit Foundation CoreGraphics Security
 FutiOS_RESOURCE_FILES = Icon.png Icon@2x.png Icon-small.png Icon-small@2x.png Icon-40.png Icon-40@2x.png Icon-60@2x.png Icon-72.png Icon-72@2x.png Icon-76.png Icon-76@2x.png Default.png Default@2x.png Default-568h@2x.png Default-Portrait.png Default-Portrait@2x.png isrg-root-yr.cer isrg-root-x1.cer

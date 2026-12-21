@@ -25,6 +25,14 @@
 }
 
 + (NSDictionary *)leagueInfoForEvent:(NSDictionary *)event {
+    id leagueObject = event[@"league"];
+    if ([leagueObject isKindOfClass:[NSDictionary class]]) {
+        NSString *name = leagueObject[@"name"];
+        NSString *slug = leagueObject[@"slug"];
+        if ([name isKindOfClass:[NSString class]] && name.length) {
+            return @{@"name": name, @"slug": [slug isKindOfClass:[NSString class]] ? slug : @""};
+        }
+    }
     NSString *uid = event[@"uid"];
     if (![uid isKindOfClass:[NSString class]]) {
         return @{@"name": @"Other Soccer", @"slug": @""};
@@ -90,12 +98,21 @@
         id teamObject = competitor[@"team"];
         NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
         NSString *name = team[@"displayName"] ?: team[@"name"] ?: @"";
-        NSString *score = [competitor[@"score"] description] ?: @"0";
+        NSString *teamId = [team[@"id"] description] ?: @"";
+        id scoreObject = competitor[@"score"];
+        NSString *score = @"0";
+        if ([scoreObject isKindOfClass:[NSDictionary class]]) {
+            score = [scoreObject[@"displayValue"] description] ?: [scoreObject[@"value"] description] ?: @"0";
+        } else if (scoreObject) {
+            score = [scoreObject description];
+        }
         if ([side isEqualToString:@"home"]) {
             match.home = name;
+            match.homeId = teamId;
             match.homeScore = score;
         } else if ([side isEqualToString:@"away"]) {
             match.away = name;
+            match.awayId = teamId;
             match.awayScore = score;
         }
     }

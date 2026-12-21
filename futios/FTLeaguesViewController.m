@@ -8,13 +8,8 @@
 
 @implementation FTLeaguesViewController
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.title = @"Tables";
-    [FTTheme styleTableView:self.tableView];
-    self.tableView.rowHeight = 46;
-
-    self.leagues = @[
++ (NSArray *)leagues {
+    return @[
         @{@"name": @"Premier League", @"slug": @"eng.1"},
         @{@"name": @"LaLiga", @"slug": @"esp.1"},
         @{@"name": @"Serie A", @"slug": @"ita.1"},
@@ -28,6 +23,14 @@
         @{@"name": @"Super Lig", @"slug": @"tur.1"},
         @{@"name": @"Brasileirao", @"slug": @"bra.1"}
     ];
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Tables";
+    [FTTheme styleTableView:self.tableView];
+    self.tableView.rowHeight = 46;
+    self.leagues = [FTLeaguesViewController leagues];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {

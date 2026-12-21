@@ -2,6 +2,7 @@
 #import "FTClient.h"
 #import "FTTheme.h"
 #import "FTCells.h"
+#import "FTFollowStore.h"
 
 @interface FTMatchViewController ()
 @property (nonatomic, strong) FTMatch *match;
@@ -11,6 +12,7 @@
 @property (nonatomic, strong) UILabel *scoreLabel;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) NSArray *events;
+@property (nonatomic, strong) NSArray *lineupRows;
 @property (nonatomic, strong) NSArray *stats;
 @property (nonatomic, strong) NSArray *infoRows;
 @property (nonatomic, strong) NSTimer *refreshTimer;
@@ -31,6 +33,11 @@
     self.title = @"Match";
     [FTTheme styleTableView:self.tableView];
     self.tableView.rowHeight = 44;
+
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Follow"
+                                                                              style:UIBarButtonItemStyleBordered
+                                                                             target:self
+                                                                             action:@selector(followTapped)];
 
     self.refreshControl = [[UIRefreshControl alloc] init];
     self.refreshControl.tintColor = [UIColor whiteColor];
@@ -154,39 +161,28 @@
         id teamObject = competitor[@"team"];
         NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
         NSString *name = team[@"displayName"] ?: team[@"name"];
-        NSString *score = [competitor[@"score"] description];
+        NSString *teamId = [team[@"id"] description];
+        id scoreObject = competitor[@"score"];
+        NSString *score = @"0";
+        if ([scoreObject isKindOfClass:[NSDictionary class]]) {
+            score = [scoreObject[@"displayValue"] description] ?: [scoreObject[@"value"] description] ?: @"0";
+        } else if (scoreObject) {
+            score = [scoreObject description];
+        }
         if ([side isEqualToString:@"home"]) {
             if (name.length) self.match.home = name;
+            if (teamId.length) self.match.homeId = teamId;
             if (score) self.match.homeScore = score;
         } else if ([side isEqualToString:@"away"]) {
             if (name.length) self.match.away = name;
+            if (teamId.length) self.match.awayId = teamId;
             if (score) self.match.awayScore = score;
         }
     }
     [self updateHeader];
 
-    NSMutableArray *events = [NSMutableArray array];
-    id keyEventsObject = json[@"keyEvents"];
-    NSArray *keyEvents = [keyEventsObject isKindOfClass:[NSArray class]] ? keyEventsObject : @[];
-    for (NSDictionary *event in keyEvents) {
-        if (![event isKindOfClass:[NSDictionary class]]) {
-            continue;
-        }
-        NSString *text = event[@"text"] ?: event[@"shortText"];
-        if (![text isKindOfClass:[NSString class]] || text.length == 0) {
-            continue;
-        }
-        id clockObject = event[@"clock"];
-        NSDictionary *clock = [clockObject isKindOfClass:[NSDictionary class]] ? clockObject : @{};
-        NSString *clockText = clock[@"displayValue"] ?: @"";
-        NSString *typeText = @"";
-        id eventTypeObject = event[@"type"];
-        if ([eventTypeObject isKindOfClass:[NSDictionary class]]) {
-            typeText = eventTypeObject[@"text"] ?: @"";
-        }
-        [events addObject:@{@"text": text, @"clock": clockText, @"type": typeText}];
-    }
-    self.events = events;
+    self.events = [self parseEvents:json];
+    self.lineupRows = [self parseLineups:json];
 
     NSMutableArray *stats = [NSMutableArray array];
     id boxscoreObject = json[@"boxscore"];
@@ -275,25 +271,224 @@
     if (attendance) {
         [info addObject:@{@"label": @"Attendance", @"value": [attendance description]}];
     }
+    NSMutableArray *tvNames = [NSMutableArray array];
+    id broadcastsObject = json[@"broadcasts"];
+    if ([broadcastsObject isKindOfClass:[NSArray class]]) {
+        for (NSDictionary *broadcast in broadcastsObject) {
+            if (![broadcast isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
+            id mediaObject = broadcast[@"media"];
+            if ([mediaObject isKindOfClass:[NSDictionary class]]) {
+                id name = mediaObject[@"name"];
+                if ([name isKindOfClass:[NSString class]] && [name length] && ![tvNames containsObject:name]) {
+                    [tvNames addObject:name];
+                }
+            }
+            id namesObject = broadcast[@"names"];
+            if ([namesObject isKindOfClass:[NSArray class]]) {
+                for (id name in namesObject) {
+                    if ([name isKindOfClass:[NSString class]] && [name length] && ![tvNames containsObject:name]) {
+                        [tvNames addObject:name];
+                    }
+                }
+            }
+        }
+    }
+    if (tvNames.count > 0) {
+        [info addObject:@{@"label": @"TV (US)", @"value": [tvNames componentsJoinedByString:@", "]}];
+    }
     if (self.match.dateText.length) {
         [info addObject:@{@"label": @"Kickoff", @"value": self.match.dateText}];
     }
     self.infoRows = info;
 }
 
+- (NSArray *)parseEvents:(NSDictionary *)json {
+    NSMutableArray *events = [NSMutableArray array];
+    id keyEventsObject = json[@"keyEvents"];
+    NSArray *keyEvents = [keyEventsObject isKindOfClass:[NSArray class]] ? keyEventsObject : @[];
+
+    for (NSDictionary *event in keyEvents) {
+        if (![event isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
+        id eventTypeObject = event[@"type"];
+        NSDictionary *eventType = [eventTypeObject isKindOfClass:[NSDictionary class]] ? eventTypeObject : @{};
+        NSString *typeKey = [eventType[@"type"] isKindOfClass:[NSString class]] ? eventType[@"type"] : @"";
+        NSString *typeText = [eventType[@"text"] isKindOfClass:[NSString class]] ? eventType[@"text"] : @"";
+        BOOL scoring = [event[@"scoringPlay"] boolValue];
+        BOOL interesting = scoring ||
+            [typeKey rangeOfString:@"card"].location != NSNotFound ||
+            [typeKey isEqualToString:@"substitution"] ||
+            [typeKey isEqualToString:@"own-goal"] ||
+            [typeKey isEqualToString:@"penalty"] ||
+            [typeKey isEqualToString:@"goal"];
+        if (!interesting) {
+            continue;
+        }
+        NSString *text = event[@"text"] ?: event[@"shortText"];
+        if (![text isKindOfClass:[NSString class]] || text.length == 0) {
+            continue;
+        }
+        id clockObject = event[@"clock"];
+        NSDictionary *clock = [clockObject isKindOfClass:[NSDictionary class]] ? clockObject : @{};
+        NSString *clockText = clock[@"displayValue"] ?: @"";
+        [events addObject:@{@"text": text, @"clock": clockText, @"type": typeText, @"message": @NO}];
+    }
+
+    if (events.count == 0) {
+        id commentaryObject = json[@"commentary"];
+        NSArray *commentary = [commentaryObject isKindOfClass:[NSArray class]] ? commentaryObject : @[];
+        for (NSDictionary *entry in commentary) {
+            if (![entry isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
+            NSString *text = entry[@"text"];
+            if (![text isKindOfClass:[NSString class]]) {
+                continue;
+            }
+            if ([text rangeOfString:@"Goal!"].location == NSNotFound &&
+                [text rangeOfString:@"Own Goal"].location == NSNotFound) {
+                continue;
+            }
+            id timeObject = entry[@"time"];
+            NSDictionary *time = [timeObject isKindOfClass:[NSDictionary class]] ? timeObject : @{};
+            [events addObject:@{@"text": text, @"clock": time[@"displayValue"] ?: @"", @"type": @"Goal", @"message": @NO}];
+        }
+    }
+
+    if (events.count == 0) {
+        [events addObject:@{@"text": @"No events yet.", @"clock": @"", @"type": @"", @"message": @YES}];
+    }
+    return events;
+}
+
+- (NSArray *)parseLineups:(NSDictionary *)json {
+    NSMutableArray *rows = [NSMutableArray array];
+    id rostersObject = json[@"rosters"];
+    NSArray *rosters = [rostersObject isKindOfClass:[NSArray class]] ? rostersObject : @[];
+
+    for (NSDictionary *teamRoster in rosters) {
+        if (![teamRoster isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
+        id teamObject = teamRoster[@"team"];
+        NSDictionary *team = [teamObject isKindOfClass:[NSDictionary class]] ? teamObject : @{};
+        NSString *teamName = team[@"displayName"] ?: @"";
+        id formationObject = teamRoster[@"formation"];
+        NSString *formation = [formationObject isKindOfClass:[NSString class]] ? formationObject : @"";
+
+        id rosterObject = teamRoster[@"roster"];
+        NSArray *players = [rosterObject isKindOfClass:[NSArray class]] ? rosterObject : @[];
+        if (players.count == 0) {
+            continue;
+        }
+
+        NSString *heading = formation.length
+            ? [NSString stringWithFormat:@"%@ — %@", teamName, formation]
+            : teamName;
+        [rows addObject:@{@"type": @"header", @"text": heading ?: @""}];
+
+        NSMutableArray *starters = [NSMutableArray array];
+        NSMutableArray *subs = [NSMutableArray array];
+        for (NSDictionary *player in players) {
+            if (![player isKindOfClass:[NSDictionary class]]) {
+                continue;
+            }
+            id athleteObject = player[@"athlete"];
+            NSDictionary *athlete = [athleteObject isKindOfClass:[NSDictionary class]] ? athleteObject : @{};
+            NSString *name = athlete[@"displayName"] ?: @"";
+            NSString *jersey = [player[@"jersey"] description] ?: @"";
+            if (name.length == 0) {
+                continue;
+            }
+            id positionObject = player[@"position"];
+            NSString *position = @"";
+            if ([positionObject isKindOfClass:[NSDictionary class]]) {
+                position = positionObject[@"abbreviation"] ?: positionObject[@"displayName"] ?: @"";
+            } else if ([positionObject isKindOfClass:[NSString class]]) {
+                position = positionObject;
+            }
+            NSString *text = jersey.length ? [NSString stringWithFormat:@"%@  %@", jersey, name] : name;
+            NSDictionary *row = @{@"type": @"player", @"text": text, @"detail": position ?: @""};
+            if ([player[@"starter"] boolValue]) {
+                [starters addObject:row];
+            } else {
+                [subs addObject:row];
+            }
+        }
+        [rows addObjectsFromArray:starters];
+        if (subs.count > 0) {
+            [rows addObject:@{@"type": @"subheader", @"text": @"SUBSTITUTES"}];
+            [rows addObjectsFromArray:subs];
+        }
+    }
+
+    if (rows.count == 0) {
+        [rows addObject:@{@"type": @"message", @"text": @"Lineups not available yet."}];
+    }
+    return rows;
+}
+
+- (void)followTapped {
+    if (self.match.homeId.length == 0 || self.match.awayId.length == 0) {
+        UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"FutiOS"
+                                                        message:@"This club cannot be followed yet."
+                                                       delegate:nil
+                                              cancelButtonTitle:@"OK"
+                                              otherButtonTitles:nil];
+        [alert show];
+        return;
+    }
+    UIActionSheet *sheet = [[UIActionSheet alloc] initWithTitle:@"Follow a club"
+                                                       delegate:self
+                                              cancelButtonTitle:@"Cancel"
+                                         destructiveButtonTitle:nil
+                                              otherButtonTitles:self.match.home ?: @"Home", self.match.away ?: @"Away", nil];
+    [sheet showInView:self.view];
+}
+
+- (void)actionSheet:(UIActionSheet *)actionSheet clickedButtonAtIndex:(NSInteger)buttonIndex {
+    if (buttonIndex != 0 && buttonIndex != 1) {
+        return;
+    }
+    BOOL home = buttonIndex == 0;
+    NSString *clubId = home ? self.match.homeId : self.match.awayId;
+    NSString *clubName = home ? self.match.home : self.match.away;
+    if ([FTFollowStore isFollowing:clubId]) {
+        UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"FutiOS"
+                                                        message:[NSString stringWithFormat:@"Already following %@.", clubName]
+                                                       delegate:nil
+                                              cancelButtonTitle:@"OK"
+                                              otherButtonTitles:nil];
+        [alert show];
+        return;
+    }
+    [FTFollowStore follow:@{@"id": clubId, @"name": clubName ?: @"Club", @"slug": self.match.leagueSlug ?: @""}];
+    UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"Following"
+                                                    message:[NSString stringWithFormat:@"%@ added to Follow.", clubName]
+                                                   delegate:nil
+                                          cancelButtonTitle:@"OK"
+                                          otherButtonTitles:nil];
+    [alert show];
+}
+
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 3;
+    return 4;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     if (section == 0) return self.events.count;
-    if (section == 1) return self.stats.count;
+    if (section == 1) return self.lineupRows.count;
+    if (section == 2) return self.stats.count;
     return self.infoRows.count;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
-    if (section == 0) return self.events.count ? @"EVENTS" : nil;
-    if (section == 1) return self.stats.count ? @"STATS" : nil;
+    if (section == 0) return @"EVENTS";
+    if (section == 1) return @"LINEUPS";
+    if (section == 2) return self.stats.count ? @"STATS" : nil;
     return self.infoRows.count ? @"INFO" : nil;
 }
 
@@ -319,30 +514,55 @@
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
     if (indexPath.section == 0) {
         NSDictionary *event = self.events[indexPath.row];
+        if ([event[@"message"] boolValue]) {
+            return 40;
+        }
         CGSize size = [event[@"text"] sizeWithFont:[FTTheme font:13]
                                 constrainedToSize:CGSizeMake(tableView.bounds.size.width - 28, CGFLOAT_MAX)
                                     lineBreakMode:NSLineBreakByWordWrapping];
         return MAX(48, size.height + 26);
     }
-    if (indexPath.section == 1) return 30;
+    if (indexPath.section == 1) {
+        NSDictionary *row = self.lineupRows[indexPath.row];
+        NSString *type = row[@"type"];
+        if ([type isEqualToString:@"header"]) return 28;
+        if ([type isEqualToString:@"subheader"]) return 22;
+        if ([type isEqualToString:@"message"]) return 40;
+        return 28;
+    }
+    if (indexPath.section == 2) return 30;
     return 34;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     if (indexPath.section == 0) {
+        NSDictionary *event = self.events[indexPath.row];
+        if ([event[@"message"] boolValue]) {
+            UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"eventMessage"];
+            if (!cell) {
+                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"eventMessage"];
+                cell.backgroundColor = [FTTheme cell];
+                cell.contentView.backgroundColor = [FTTheme cell];
+                cell.selectionStyle = UITableViewCellSelectionStyleNone;
+                cell.textLabel.font = [FTTheme font:13];
+                cell.textLabel.textColor = [FTTheme muted];
+            }
+            cell.textLabel.text = event[@"text"];
+            return cell;
+        }
+
         UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"event"];
         if (!cell) {
             cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"event"];
             cell.backgroundColor = [FTTheme cell];
             cell.contentView.backgroundColor = [FTTheme cell];
             cell.selectionStyle = UITableViewCellSelectionStyleNone;
-            cell.textLabel.numberOfLines = 2;
+            cell.textLabel.numberOfLines = 3;
             cell.textLabel.font = [FTTheme font:13];
             cell.textLabel.textColor = [FTTheme text];
             cell.detailTextLabel.font = [FTTheme font:10];
             cell.detailTextLabel.textColor = [FTTheme muted];
         }
-        NSDictionary *event = self.events[indexPath.row];
         cell.textLabel.text = event[@"text"];
         NSString *detail = [NSString stringWithFormat:@"%@ %@", event[@"clock"], event[@"type"]];
         cell.detailTextLabel.text = [detail stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
@@ -350,6 +570,65 @@
     }
 
     if (indexPath.section == 1) {
+        NSDictionary *row = self.lineupRows[indexPath.row];
+        NSString *type = row[@"type"];
+        if ([type isEqualToString:@"header"]) {
+            UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupHeader"];
+            if (!cell) {
+                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lineupHeader"];
+                cell.backgroundColor = [FTTheme header];
+                cell.contentView.backgroundColor = [FTTheme header];
+                cell.selectionStyle = UITableViewCellSelectionStyleNone;
+                cell.textLabel.font = [FTTheme boldFont:12];
+                cell.textLabel.textColor = [FTTheme accent];
+            }
+            cell.textLabel.text = row[@"text"];
+            return cell;
+        }
+        if ([type isEqualToString:@"subheader"]) {
+            UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupSub"];
+            if (!cell) {
+                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lineupSub"];
+                cell.backgroundColor = [FTTheme cell];
+                cell.contentView.backgroundColor = [FTTheme cell];
+                cell.selectionStyle = UITableViewCellSelectionStyleNone;
+                cell.textLabel.font = [FTTheme boldFont:10];
+                cell.textLabel.textColor = [FTTheme muted];
+            }
+            cell.textLabel.text = row[@"text"];
+            return cell;
+        }
+        if ([type isEqualToString:@"message"]) {
+            UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupMessage"];
+            if (!cell) {
+                cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"lineupMessage"];
+                cell.backgroundColor = [FTTheme cell];
+                cell.contentView.backgroundColor = [FTTheme cell];
+                cell.selectionStyle = UITableViewCellSelectionStyleNone;
+                cell.textLabel.font = [FTTheme font:12];
+                cell.textLabel.textColor = [FTTheme muted];
+            }
+            cell.textLabel.text = row[@"text"];
+            return cell;
+        }
+
+        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"lineupPlayer"];
+        if (!cell) {
+            cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"lineupPlayer"];
+            cell.backgroundColor = [FTTheme cell];
+            cell.contentView.backgroundColor = [FTTheme cell];
+            cell.selectionStyle = UITableViewCellSelectionStyleNone;
+            cell.textLabel.font = [FTTheme font:12];
+            cell.textLabel.textColor = [FTTheme text];
+            cell.detailTextLabel.font = [FTTheme font:10];
+            cell.detailTextLabel.textColor = [FTTheme muted];
+        }
+        cell.textLabel.text = row[@"text"];
+        cell.detailTextLabel.text = row[@"detail"];
+        return cell;
+    }
+
+    if (indexPath.section == 2) {
         FTStatCell *cell = [tableView dequeueReusableCellWithIdentifier:@"stat"];
         if (!cell) {
             cell = [[FTStatCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"stat"];

@@ -7,6 +7,8 @@
 @property (nonatomic, copy) NSString *leagueSlug;
 @property (nonatomic, copy) NSString *home;
 @property (nonatomic, copy) NSString *away;
+@property (nonatomic, copy) NSString *homeId;
+@property (nonatomic, copy) NSString *awayId;
 @property (nonatomic, copy) NSString *homeScore;
 @property (nonatomic, copy) NSString *awayScore;
 @property (nonatomic, copy) NSString *status;

@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 #import "FTMatch.h"
 
-@interface FTMatchViewController : UITableViewController
+@interface FTMatchViewController : UITableViewController <UIActionSheetDelegate>
 
 - (id)initWithMatch:(FTMatch *)match;
 

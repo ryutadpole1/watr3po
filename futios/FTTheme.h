@@ -7,6 +7,8 @@
 + (UIColor *)header;
 + (UIColor *)separator;
 + (UIColor *)accent;
++ (UIColor *)bar;
++ (UIColor *)barTint;
 + (UIColor *)text;
 + (UIColor *)muted;
 + (UIFont *)boldFont:(CGFloat)size;

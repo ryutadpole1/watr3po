@@ -2,7 +2,9 @@
 #import "FTTheme.h"
 #import "FTScoresViewController.h"
 #import "FTLeaguesViewController.h"
-#import "FTInfoViewController.h"
+#import "FTFollowViewController.h"
+#import "FTNewsViewController.h"
+#import "FTTVViewController.h"
 
 @implementation FTAppDelegate
 
@@ -15,24 +17,36 @@
     scoresItem.title = @"Scores";
     scoresNav.tabBarItem = scoresItem;
 
+    FTFollowViewController *follow = [[FTFollowViewController alloc] init];
+    UINavigationController *followNav = [[UINavigationController alloc] initWithRootViewController:follow];
+    UITabBarItem *followItem = [[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemFavorites tag:1];
+    followItem.title = @"Follow";
+    followNav.tabBarItem = followItem;
+
+    FTNewsViewController *news = [[FTNewsViewController alloc] init];
+    UINavigationController *newsNav = [[UINavigationController alloc] initWithRootViewController:news];
+    UITabBarItem *newsItem = [[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemBookmarks tag:2];
+    newsItem.title = @"News";
+    newsNav.tabBarItem = newsItem;
+
+    FTTVViewController *tv = [[FTTVViewController alloc] init];
+    UINavigationController *tvNav = [[UINavigationController alloc] initWithRootViewController:tv];
+    UITabBarItem *tvItem = [[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemFeatured tag:3];
+    tvItem.title = @"TV";
+    tvNav.tabBarItem = tvItem;
+
     FTLeaguesViewController *leagues = [[FTLeaguesViewController alloc] init];
     UINavigationController *leaguesNav = [[UINavigationController alloc] initWithRootViewController:leagues];
-    UITabBarItem *leaguesItem = [[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemTopRated tag:1];
+    UITabBarItem *leaguesItem = [[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemTopRated tag:4];
     leaguesItem.title = @"Tables";
     leaguesNav.tabBarItem = leaguesItem;
 
-    FTInfoViewController *info = [[FTInfoViewController alloc] init];
-    UINavigationController *infoNav = [[UINavigationController alloc] initWithRootViewController:info];
-    UITabBarItem *infoItem = [[UITabBarItem alloc] initWithTabBarSystemItem:UITabBarSystemItemMore tag:2];
-    infoItem.title = @"Info";
-    infoNav.tabBarItem = infoItem;
-
-    for (UINavigationController *nav in @[scoresNav, leaguesNav, infoNav]) {
+    for (UINavigationController *nav in @[scoresNav, followNav, newsNav, tvNav, leaguesNav]) {
         [FTTheme styleNavigationBar:nav.navigationBar];
     }
 
     UITabBarController *tabs = [[UITabBarController alloc] init];
-    tabs.viewControllers = @[scoresNav, leaguesNav, infoNav];
+    tabs.viewControllers = @[scoresNav, followNav, newsNav, tvNav, leaguesNav];
     [FTTheme styleTabBar:tabs.tabBar];
 
     self.window.rootViewController = tabs;
