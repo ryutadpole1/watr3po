@@ -9,9 +9,10 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.8 skips the `CBLActiveUser` notification/contact calls whose completion blocks crash after login; it does not modify requests.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
 
-## RSDKv4 1.3.3
+## RSDKv4 1.3.4
 
-- Built with Theos, SDL2 and libc++ for `armv7` with `LC_VERSION_MIN_IPHONEOS 6.0`.
+- Rebuilt against the iPhoneOS 6.1 SDK with Theos, SDL2 2.0.8 and libc++ for `armv7`; the binary records `LC_VERSION_MIN_IPHONEOS 6.0` and SDK 6.1.
+- 1.3.3 was built against the iPhoneOS 9.3 SDK. Its prebuilt SDL2 library also had the UIKit video driver disabled, so launch failed before a window existed. 1.3.4 rebuilds SDL2 with the UIKit driver enabled and removes the iOS 7/8-only OpenGL ES 3, Metal, Vulkan and `UIAlertController` paths.
 - The app searches `/var/mobile/Documents/RSDKv4`, then `/var/mobile/Documents`, then its bundle resources for `Data.rsdk`, `Data2.rsdk`, `Data3.rsdk` or an extracted `Data/Game/GameConfig.bin`.
 - Install the engine from Cydia, then put your own `Data.rsdk` in `/var/mobile/Documents/RSDKv4/`. The package does not contain Sonic assets.
 - Save files and `settings.ini` are written next to the data in the Documents folder.
