@@ -5,19 +5,8 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 ## Packages
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
-- **RSDKv4** (`com.wat3ruse.rsdkv4`) — Retro Engine v4 (the open-source Sonic 1/2/CD decompilation) for iOS 6 armv7. Engine only; Sonic data files are not included.
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.8 skips the `CBLActiveUser` notification/contact calls whose completion blocks crash after login; it does not modify requests.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
-
-## RSDKv4 1.3.6
-
-- Rebuilt against the iPhoneOS 6.1 SDK with Theos, SDL2 2.0.8 and libc++ for `armv7`; the binary records `LC_VERSION_MIN_IPHONEOS 6.0` and SDK 6.1.
-- 1.3.3 was built against the iPhoneOS 9.3 SDK. Its prebuilt SDL2 library also had the UIKit video driver and OpenGL ES 2 renderer disabled, so launch failed before a window existed. 1.3.6 rebuilds SDL2 with both enabled and removes the iOS 7/8-only OpenGL ES 3, Metal, Vulkan and `UIAlertController` paths.
-- 1.3.6 fixes the data search path. `getDocumentsPath()` returns the app sandbox, not `/var/mobile/Documents`, so the advertised shared folder was never checked. The app now searches its sandbox Documents, `/var/mobile/Documents/RSDKv4`, `/var/mobile/Documents`, then the bundle. If no data is found, it shows an alert instead of a black screen.
-- 1.3.6 is packaged with gzip-compressed `control.tar.gz` and `data.tar.gz`. The earlier 1.3.4 deb used xz, which iOS 6's `dpkg-deb` cannot decompress.
-- Supported data layouts are `Data.rsdk`, `Data2.rsdk`, `Data3.rsdk`, or an extracted `Data/Game/GameConfig.bin`.
-- Install the engine from Cydia, then put your own `Data.rsdk` in `/var/mobile/Documents/RSDKv4/`. The package does not contain Sonic assets.
-- Save files and `settings.ini` are written next to the data in the Documents folder.
 
 ## FutiOS 1.7.0
 
