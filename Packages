@@ -134,15 +134,15 @@ Author: ryutadpole1
 Name: watint3rest
 
 Package: com.wat3ruse.rsdkv4
-Version: 1.3.4
+Version: 1.3.5
 Architecture: iphoneos-arm
 Maintainer: ryutadpole1
 Depends: firmware (>= 6.0)
-Filename: debs/com.wat3ruse.rsdkv4_1.3.4_iphoneos-arm.deb
-Size: 564648
-MD5sum: 878777844ff32cd23dbf16fcb3013f8f
-SHA1: a0cd75509e881e46fc205c3ee32a0216d6a416d1
-SHA256: 4c4e78db5e0559c15760661a707e8e11c5d4533b80f0cc3774f0a67005a1d9e5
+Filename: debs/com.wat3ruse.rsdkv4_1.3.5_iphoneos-arm.deb
+Size: 787682
+MD5sum: aaf14b81481996718b03288593bce1fe
+SHA1: 4eedaa4160373b249be6b3ad9d3be820f5fa38e9
+SHA256: 752b5f2bd4fe0c22f7c30cd5573649e0af5d507ed0fb15e99a9c89fc2b7a7d74
 Section: Games
 Homepage: https://github.com/RSDKModding/RSDKv4-Decompilation
 Description: Retro Engine v4 (RSDKv4) for iOS 6, built from the open-source decompilation. This package contains the engine only; it does not include Sonic game data. Put Data.rsdk (or an extracted Data folder) in /var/mobile/Documents/RSDKv4/ before launching.
