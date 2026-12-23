@@ -211,3 +211,19 @@ Description: Experimental fix for the official SoundCloud 2.7.2 app on iOS 6. 0.
 Author: ryutadpole1
 Name: wat3rsound (beta)
 
+Package: com.wat3ruse.wat3rsound
+Version: 0.2.3~beta1
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Conflicts: space.kern0x1b.soundcloudfix
+Filename: debs/com.wat3ruse.wat3rsound_0.2.3~beta1_iphoneos-arm.deb
+Size: 293916
+MD5sum: 4b328e0d8770a3f6a12e0f3d7c94a283
+SHA1: 20aac3cae9cdddacbdb4b58dafd208b0f1128df1
+SHA256: affc09785318821e65edacb24716bd9438291c51c121ecc621c58a69dd257201
+Section: Tweaks
+Description: Experimental fix for the official SoundCloud 2.7.2 app on iOS 6. 0.2.0 restores normal email/password login by calling SoundCloud's current web-auth endpoints natively (signature, CSRF, PKCE and OAuth code exchange), then applies the resulting token to the app. It still rewrites retired v1 API calls to v2, injects the Client ID and OAuth token, unwraps v2 collection responses, restores stream URLs, and bypasses the dead login check. 0.2.1 added an in-app DataDome captcha browser; 0.2.2 made the ES5 challenge script work on iOS 6; 0.2.3 loads it through a data URL so the large script no longer blocks the main thread, retries injection when the challenge page stalls on "Verifying device", and keeps Cancel/Continue responsive. Two-factor accounts are still not handled.
+Author: ryutadpole1
+Name: wat3rsound (beta)
+
