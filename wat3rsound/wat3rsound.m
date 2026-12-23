@@ -18,6 +18,23 @@ static NSString *WSCToken;
 static NSString *WSCUserID;
 static NSString *WSCRefreshToken;
 
+static NSString *WSCPendingUsername;
+static NSString *WSCPendingPassword;
+static id WSCPendingAuthObject;
+static NSUInteger WSCDataDomeRound;
+static void WSCPerformLogin(NSString *username, NSString *password, id authObject);
+typedef void (^WSCDataDomeCompletion)(BOOL solved);
+
+static void WSCClearPendingLogin(void)
+{
+    [WSCPendingUsername release];
+    [WSCPendingPassword release];
+    [WSCPendingAuthObject release];
+    WSCPendingUsername = nil;
+    WSCPendingPassword = nil;
+    WSCPendingAuthObject = nil;
+}
+
 static void WSCLog(NSString *format, ...)
 {
     va_list args;
@@ -896,6 +913,9 @@ static void WSCLoginSucceeded(id authObject, NSDictionary *tokenInfo)
         return;
     }
 
+    WSCClearPendingLogin();
+    WSCDataDomeRound = 0;
+
     [WSCClientID release];
     WSCClientID = [WSCWebClientID copy];
     [WSCToken release];
@@ -920,6 +940,8 @@ static void WSCLoginSucceeded(id authObject, NSDictionary *tokenInfo)
 static void WSCLoginFailed(id authObject, NSError *error)
 {
     WSCLog(@"login failed: %@", error.localizedDescription);
+    WSCClearPendingLogin();
+    WSCDataDomeRound = 0;
 
     id oauthClient = nil;
     @try {
@@ -945,12 +967,197 @@ static void WSCLoginFailed(id authObject, NSError *error)
     });
 }
 
+@interface WSCDataDomeController : UIViewController <UIWebViewDelegate>
+@property (nonatomic, retain) UIWebView *webView;
+@property (nonatomic, retain) NSString *challengeURL;
+@property (nonatomic, copy) WSCDataDomeCompletion completion;
+@property (nonatomic, assign) BOOL finished;
+- (id)initWithChallengeURL:(NSString *)url completion:(WSCDataDomeCompletion)completion;
+@end
+
+@implementation WSCDataDomeController
+
+- (id)initWithChallengeURL:(NSString *)url completion:(WSCDataDomeCompletion)completion
+{
+    self = [super init];
+    if (self) {
+        self.challengeURL = url;
+        self.completion = completion;
+    }
+    return self;
+}
+
+- (void)loadView
+{
+    UIView *root = [[UIView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    root.backgroundColor = [UIColor whiteColor];
+    self.view = root;
+    [root release];
+
+    CGFloat height = CGRectGetHeight(self.view.bounds);
+    CGFloat width = CGRectGetWidth(self.view.bounds);
+    UIWebView *web = [[UIWebView alloc] initWithFrame:CGRectMake(0, 0, width, height - 44)];
+    web.delegate = self;
+    web.scalesPageToFit = YES;
+    self.webView = web;
+    [web release];
+    [self.view addSubview:self.webView];
+
+    UIToolbar *bar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, height - 44, width, 44)];
+    UIBarButtonItem *cancel = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                                           target:self
+                                                                           action:@selector(cancelTapped:)];
+    UIBarButtonItem *flex = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
+                                                                          target:nil
+                                                                          action:nil];
+    UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithTitle:@"Continue"
+                                                             style:UIBarButtonItemStyleDone
+                                                            target:self
+                                                            action:@selector(doneTapped:)];
+    bar.items = @[ cancel, flex, done ];
+    [cancel release];
+    [flex release];
+    [done release];
+    [self.view addSubview:bar];
+    [bar release];
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    NSURL *url = [NSURL URLWithString:self.challengeURL];
+    if (url)
+        [self.webView loadRequest:[NSURLRequest requestWithURL:url]];
+}
+
+- (void)cancelTapped:(id)sender
+{
+    [self finishWithSolved:NO];
+}
+
+- (void)doneTapped:(id)sender
+{
+    [self finishWithSolved:YES];
+}
+
+- (void)finishWithSolved:(BOOL)solved
+{
+    if (self.finished)
+        return;
+    self.finished = YES;
+    if (solved)
+        WSCLog(@"captcha finished, cookies=%lu", (unsigned long)[[NSHTTPCookieStorage sharedHTTPCookieStorage] cookies].count);
+    WSCDataDomeCompletion completion = [[self.completion copy] autorelease];
+    self.completion = nil;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if (completion)
+            completion(solved);
+    }];
+}
+
+- (void)webViewDidFinishLoad:(UIWebView *)webView
+{
+    WSCLog(@"captcha page loaded: %@", webView.request.URL.absoluteString);
+}
+
+- (void)webView:(UIWebView *)webView didFailLoadWithError:(NSError *)error
+{
+    WSCLog(@"captcha page failed: %@", error.localizedDescription);
+}
+
+- (void)dealloc
+{
+    self.webView.delegate = nil;
+    [_webView release];
+    [_challengeURL release];
+    [_completion release];
+    [super dealloc];
+}
+
+@end
+
+static UIViewController *WSCTopViewController(void)
+{
+    UIWindow *window = [[UIApplication sharedApplication] keyWindow];
+    if (!window) {
+        NSArray *windows = [[UIApplication sharedApplication] windows];
+        if (windows.count)
+            window = windows[0];
+    }
+    UIViewController *controller = window.rootViewController;
+    while (controller.presentedViewController)
+        controller = controller.presentedViewController;
+    return controller;
+}
+
+static NSString *WSCDataDomeChallengeURL(NSData *data)
+{
+    if (!data)
+        return nil;
+    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    if (![json isKindOfClass:[NSDictionary class]])
+        return nil;
+    NSString *url = WSCString(json[@"url"]);
+    if ([url rangeOfString:@"captcha-delivery.com"].location == NSNotFound)
+        return nil;
+    return url;
+}
+
+static void WSCPresentDataDomeChallenge(NSString *challengeURL, id authObject)
+{
+    if (WSCDataDomeRound >= 3) {
+        WSCDataDomeRound = 0;
+        WSCLoginFailed(authObject, WSCError(@"SoundCloud's bot check could not be completed. Try again later."));
+        return;
+    }
+    WSCDataDomeRound++;
+
+    [[NSUserDefaults standardUserDefaults] registerDefaults:@{ @"UserAgent": WSCWebUserAgent() }];
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIViewController *top = WSCTopViewController();
+        if (!top) {
+            WSCLoginFailed(authObject, WSCError(@"Could not open the SoundCloud bot check."));
+            return;
+        }
+
+        WSCDataDomeController *controller = [[WSCDataDomeController alloc] initWithChallengeURL:challengeURL
+                                                                                     completion:^(BOOL solved) {
+            if (solved) {
+                WSCPerformLogin(WSCPendingUsername, WSCPendingPassword, WSCPendingAuthObject);
+            } else {
+                WSCLoginFailed(WSCPendingAuthObject, WSCError(@"Login cancelled."));
+            }
+        }];
+        [top presentViewController:controller animated:YES completion:NULL];
+        [controller release];
+    });
+}
+
+static BOOL WSCMaybePresentDataDomeChallenge(NSData *data, NSInteger status, id authObject)
+{
+    if (status != 403)
+        return NO;
+    NSString *url = WSCDataDomeChallengeURL(data);
+    if (!url.length)
+        return NO;
+    WSCPresentDataDomeChallenge(url, authObject);
+    return YES;
+}
+
 static void WSCPerformLogin(NSString *username, NSString *password, id authObject)
 {
     if (!username.length || !password.length) {
         WSCLoginFailed(authObject, WSCError(@"Enter your SoundCloud email and password."));
         return;
     }
+
+    [WSCPendingUsername release];
+    WSCPendingUsername = [username copy];
+    [WSCPendingPassword release];
+    WSCPendingPassword = [password copy];
+    [WSCPendingAuthObject release];
+    WSCPendingAuthObject = [authObject retain];
 
     [[NSHTTPCookieStorage sharedHTTPCookieStorage] setCookieAcceptPolicy:NSHTTPCookieAcceptPolicyAlways];
 
@@ -986,6 +1193,8 @@ static void WSCPerformLogin(NSString *username, NSString *password, id authObjec
                 finish(nil, tokenError);
                 return;
             }
+            if (WSCMaybePresentDataDomeChallenge(tokenData, tokenResponse.statusCode, authObject))
+                return;
             id tokenJSON = tokenData ? [NSJSONSerialization JSONObjectWithData:tokenData options:0 error:NULL] : nil;
             if ([tokenJSON isKindOfClass:[NSDictionary class]] && WSCString(tokenJSON[@"access_token"]).length) {
                 finish(tokenJSON, nil);
@@ -1015,6 +1224,8 @@ static void WSCPerformLogin(NSString *username, NSString *password, id authObjec
                 finish(nil, error);
                 return;
             }
+            if (WSCMaybePresentDataDomeChallenge(data, response.statusCode, authObject))
+                return;
             id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
             if (response.statusCode >= 400) {
                 finish(nil, WSCError(WSCLoginErrorMessage(data, response.statusCode)));
@@ -1035,6 +1246,8 @@ static void WSCPerformLogin(NSString *username, NSString *password, id authObjec
     NSDictionary *allowBody = @{ @"client_id": WSCWebClientID, @"redirect_uri": WSCRedirectURI };
     WSCLoginHTTP *allow = [[WSCLoginHTTP alloc] initWithRequest:WSCJSONRequest(allowURL, allowBody)
                                                      completion:^(NSData *data, NSHTTPURLResponse *response, NSURL *finalURL, NSString *location, NSError *error) {
+        if (WSCMaybePresentDataDomeChallenge(data, response.statusCode, authObject))
+            return;
         NSString *signInURL = [NSString stringWithFormat:@"%@/sign-in?client_id=%@",
                                WSCAuthHost, WSCFormEncode(WSCWebClientID)];
         NSDictionary *signInBody = @{
@@ -1055,6 +1268,8 @@ static void WSCPerformLogin(NSString *username, NSString *password, id authObjec
             }
 
             NSInteger status = signResponse.statusCode;
+            if (WSCMaybePresentDataDomeChallenge(signData, status, authObject))
+                return;
             id json = signData ? [NSJSONSerialization JSONObjectWithData:signData options:0 error:NULL] : nil;
 
             if ([json isKindOfClass:[NSDictionary class]] && WSCString(json[@"access_token"]).length) {
