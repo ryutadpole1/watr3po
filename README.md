@@ -6,7 +6,16 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.8 skips the `CBLActiveUser` notification/contact calls whose completion blocks crash after login; it does not modify requests.
+- **wat3rsound** (`com.wat3ruse.wat3rsound`, beta) — MobileSubstrate tweak for the official SoundCloud 2.7.2 app on iOS 6. 0.2.0 restores normal email/password login through SoundCloud's current web-auth flow, then rewrites retired v1 API calls to v2 and restores stream URLs.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
+
+## wat3rsound 0.2.0 beta
+
+- The old `POST /oauth2/token` password grant is dead (`unsupported_grant_type`). The tweak now signs in with `POST https://api-auth.soundcloud.com/sign-in`, using the current browser signature, CSRF token, device id and user agent.
+- After sign-in it calls `POST /oauth/authorize` with PKCE, reads the `redirect_uri`, extracts the authorization code, and exchanges it at `POST https://secure.soundcloud.com/oauth/token`.
+- The resulting token is applied to `SCSoundCloudAPIAuthentication` and saved to the app's `NSUserDefaults` and `/var/mobile/Documents/wat3rsound.json`.
+- Two-factor accounts and DataDome network blocks are not handled yet. If SoundCloud shows a DataDome captcha, try another Wi-Fi or cellular network.
+- A pre-patched SoundCloud 2.7.2 IPA with the dylib already injected is available at `ipas/SoundCloud-2.7.2-wat3rsound.ipa`.
 
 ## FutiOS 1.7.0
 
@@ -124,7 +133,10 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
   - `Makefile`, `control`, `WRScreenRecorder.plist`, `build_linux.sh`
 - `futios/` — Theos source for FutiOS (ESPN scores/tables client, programmatic iOS 5/6 UI, bundled Let's Encrypt roots, icons, `build_linux.sh`)
 - `pinterestfix/` — Theos tweak source for watint3rest
+- `wat3rsound/` — Theos tweak source for wat3rsound
+- `soundcloud-ipa/` — decrypted SoundCloud 2.7.2 IPA, extracted app and IPA injection build
 - `debs/` — `.deb` packages installed by Cydia
+- `ipas/` — pre-patched IPAs (not installed by Cydia)
 - `CydiaIcon.png` — 256×256 repo source icon shown in Cydia
 - `Packages` / `Packages.bz2` / `Packages.gz` — Cydia index generated with `dpkg-scanpackages`
 - `Release` — release metadata

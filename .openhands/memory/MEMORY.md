@@ -15,3 +15,4 @@
 - Git history was rewritten on 2026-12-21 to purge the old tweak; older commit hashes in the daily log are obsolete.
 
 - **Pinterest 1.0.8 confirmed working**: Pinterest stays open on iOS 6.1.4 after skipping the async CBLActiveUser notification/contact calls. Notification badges, recent contacts, and unseen-message counts are disabled by design.
+- wat3rsound is the original iOS 6 SoundCloud 2.7.2 compatibility beta (`com.wat3ruse.wat3rsound`, 0.1.0~beta1); credentials come from `/var/mobile/Documents/wat3rsound.json`. Build with `wat3rsound/build_linux.sh` using the clang 11 Theos toolchain, not clang 19/ld64.lld (no armv7). The 9.3 SDK zip needs symlink placeholders resolved and a stub `liblaunch.tbd`.

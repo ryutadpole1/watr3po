@@ -1,0 +1,10 @@
+Package: com.wat3ruse.wat3rsound
+Name: wat3rsound (beta)
+Version: 0.2.0~beta1
+Architecture: iphoneos-arm
+Description: Experimental fix for the official SoundCloud 2.7.2 app on iOS 6. 0.2.0 restores normal email/password login by calling SoundCloud's current web-auth endpoints natively (signature, CSRF, PKCE and OAuth code exchange), then applies the resulting token to the app. It still rewrites retired v1 API calls to v2, injects the Client ID and OAuth token, unwraps v2 collection responses, restores stream URLs, and bypasses the dead login check. Two-factor accounts and DataDome network blocks are not handled yet.
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Conflicts: space.kern0x1b.soundcloudfix
+Section: Tweaks
+Maintainer: ryutadpole1
+Author: ryutadpole1

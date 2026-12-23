@@ -1,2 +1,5 @@
 .theos/
 packages/
+soundcloud-ipa/extracted/
+soundcloud-ipa/build/
+soundcloud-ipa/*.ipa

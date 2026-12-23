@@ -1,0 +1,9 @@
+#!/bin/sh
+mkdir -p /var/mobile/Documents
+if [ ! -f /var/mobile/Documents/wat3rsound.json ]; then
+    printf '{\n    "client_id": "",\n    "oauth_token": "",\n    "user_id": ""\n}\n' > /var/mobile/Documents/wat3rsound.json
+fi
+chown mobile:mobile /var/mobile/Documents/wat3rsound.json /var/mobile/Documents/wat3rsound.example.json 2>/dev/null || true
+chmod 644 /var/mobile/Documents/wat3rsound.json /var/mobile/Documents/wat3rsound.example.json 2>/dev/null || true
+killall -9 SoundCloud >/dev/null 2>&1 || true
+exit 0
