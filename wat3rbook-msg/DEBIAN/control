@@ -2,7 +2,7 @@ Package: com.wat3ruse.wat3rbookmsg
 Name: wat3rbook-MSG
 Version: 0.1.0~beta1
 Architecture: iphoneos-arm
-Description: Compatibility fix for old Facebook Messenger builds on iOS 6. Reports FBAppVersion 447.0.0.43.106 and FBPlatformVersion 447.0.0 without editing the signed app, suppresses forced-update alerts, rewrites the FBAV token in the User-Agent, and can import Facebook web-session cookies from /var/mobile/Documents/messenger.json for login-less session restore. Server-side minimum-version and end-to-end-encryption rules are outside the tweak's control.
+Description: Compatibility fix for old Facebook Messenger builds on iOS 6. Reports FBAppVersion 447.0.0.43.106 and FBPlatformVersion 447.0.0 without editing the signed app, suppresses forced-update alerts, rewrites the FBAV token in the User-Agent, and can import Facebook web-session cookies from /var/mobile/Documents/wat3rbook-msg.json (or messenger.json) for login-less session restore. Server-side minimum-version and end-to-end-encryption rules are outside the tweak's control.
 Maintainer: wat3ruse
 Author: wat3ruse
 Section: Tweaks

@@ -184,12 +184,12 @@ Architecture: iphoneos-arm
 Maintainer: wat3ruse
 Depends: mobilesubstrate, firmware (>= 6.0)
 Filename: debs/com.wat3ruse.wat3rbookmsg_0.1.0~beta1_iphoneos-arm.deb
-Size: 6164
-MD5sum: 2d5132d1f3c2dff055ab2064a0d72b4c
-SHA1: c85797ed97ffd44116facad7053063779259eaed
-SHA256: 9431b6f60212843c9f348bffeb455b3f4d7124a046dfb6ebd55a160f8e677f97
+Size: 6176
+MD5sum: b6a75afe77536d438be0d5139eddfeff
+SHA1: 7c06038ed522febcad3f4409e2587ba7746abb17
+SHA256: 9039f36d9eaa7dd0d9afe39fbf38e1961472d544cc04ba9609310d72c1898928
 Section: Tweaks
-Description: Compatibility fix for old Facebook Messenger builds on iOS 6. Reports FBAppVersion 447.0.0.43.106 and FBPlatformVersion 447.0.0 without editing the signed app, suppresses forced-update alerts, rewrites the FBAV token in the User-Agent, and can import Facebook web-session cookies from /var/mobile/Documents/messenger.json for login-less session restore. Server-side minimum-version and end-to-end-encryption rules are outside the tweak's control.
+Description: Compatibility fix for old Facebook Messenger builds on iOS 6. Reports FBAppVersion 447.0.0.43.106 and FBPlatformVersion 447.0.0 without editing the signed app, suppresses forced-update alerts, rewrites the FBAV token in the User-Agent, and can import Facebook web-session cookies from /var/mobile/Documents/wat3rbook-msg.json (or messenger.json) for login-less session restore. Server-side minimum-version and end-to-end-encryption rules are outside the tweak's control.
 Author: wat3ruse
 Name: wat3rbook-MSG
 
