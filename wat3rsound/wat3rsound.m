@@ -10,6 +10,7 @@ static NSString *const WSCLogPrefix = @"[wat3rsound]";
 static NSString *const WSCWebClientID = @"cmBYJoehwPPHLkKD9pjZXL0lIPgeYNb2";
 static NSString *const WSCRedirectURI = @"https://secure.soundcloud.com/oauth2_callback";
 static NSString *const WSCAuthHost = @"https://api-auth.soundcloud.com";
+static NSString *const WSCChallengeUserAgent = @"Mozilla/5.0 (iPhone; CPU iPhone OS 12_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1 Mobile/15E148 Safari/604.1";
 static NSString *const WSCOAuthHost = @"https://secure.soundcloud.com";
 static NSString *const WSCCsrfToken = @"e7c332657c1c3f8f979df727c11f57a17063d99c3cd06174a8a05642dce16f6e";
 static NSString *const WSCSignatureSecret = @"0763ed7314c69015fd4a0dc16bbf4b90";
@@ -1119,9 +1120,10 @@ static void WSCInstallDataDomeProtocol(void)
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
                                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                        timeoutInterval:30];
-    [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
+    [request setValue:WSCChallengeUserAgent forHTTPHeaderField:@"User-Agent"];
     [request setValue:@"https://api-auth.soundcloud.com/" forHTTPHeaderField:@"Referer"];
     [request setValue:@"text/html,application/xhtml+xml" forHTTPHeaderField:@"Accept"];
+    [request setValue:@"en-US,en;q=0.9" forHTTPHeaderField:@"Accept-Language"];
     WSCInstallDataDomeProtocol();
     [self.webView loadRequest:request];
     [self performSelector:@selector(injectDataDome) withObject:nil afterDelay:3.0];
@@ -1416,9 +1418,10 @@ static NSString *WSCNativeEncode(NSString *value)
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:self.challengeURL]
                                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                        timeoutInterval:30];
-    [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
+    [request setValue:WSCChallengeUserAgent forHTTPHeaderField:@"User-Agent"];
     [request setValue:@"https://api-auth.soundcloud.com/" forHTTPHeaderField:@"Referer"];
     [request setValue:@"text/html,application/xhtml+xml" forHTTPHeaderField:@"Accept"];
+    [request setValue:@"en-US,en;q=0.9" forHTTPHeaderField:@"Accept-Language"];
     [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
 
     WSCLoginHTTP *http = [[WSCLoginHTTP alloc] initWithRequest:request
@@ -1433,6 +1436,9 @@ static NSString *WSCNativeEncode(NSString *value)
 
         NSString *html = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
         html = [html stringByReplacingOccurrencesOfString:@"\\/" withString:@"/"];
+        html = [html stringByReplacingOccurrencesOfString:@"\\u002F" withString:@"/"];
+        html = [html stringByReplacingOccurrencesOfString:@"&quot;" withString:@"\""];
+        html = [html stringByReplacingOccurrencesOfString:@"&#39;" withString:@"'"];
         NSString *audioPath = WSCNativeValue(html, @"captchaAudioChallengePath");
         if (!audioPath.length)
             audioPath = WSCNativeMatch(html, @"https?://[^'\"\\s]+\\.wav");
@@ -1457,7 +1463,9 @@ static NSString *WSCNativeEncode(NSString *value)
 
         if (!audioPath.length || !cid.length || !hash.length || !userEnv.length || !seed.length) {
             NSString *title = WSCNativeMatch(html, @"<title>([^<]*)</title>") ?: @"no title";
-            self.statusLabel.text = [NSString stringWithFormat:@"Could not read the check (%lu bytes, %@). Tap Reload check.", (unsigned long)data.length, title];
+            NSString *debugPath = @"/var/mobile/Library/Preferences/wat3rsound-check.html";
+            [data writeToFile:debugPath atomically:YES];
+            self.statusLabel.text = [NSString stringWithFormat:@"Could not read the check (%lu bytes, %@). Saved to Preferences/wat3rsound-check.html.", (unsigned long)data.length, title];
             return;
         }
 
@@ -1499,7 +1507,7 @@ static NSString *WSCNativeEncode(NSString *value)
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
                                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                        timeoutInterval:30];
-    [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
+    [request setValue:WSCChallengeUserAgent forHTTPHeaderField:@"User-Agent"];
     [request setValue:self.challengeURL forHTTPHeaderField:@"Referer"];
     [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
 

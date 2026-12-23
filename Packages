@@ -307,3 +307,19 @@ Description: Experimental fix for the official SoundCloud 2.7.2 app on iOS 6. 0.
 Author: ryutadpole1
 Name: wat3rsound (beta)
 
+Package: com.wat3ruse.wat3rsound
+Version: 0.2.9~beta1
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Conflicts: space.kern0x1b.soundcloudfix
+Filename: debs/com.wat3ruse.wat3rsound_0.2.9~beta1_iphoneos-arm.deb
+Size: 42720
+MD5sum: 64c6da66fa32fadf9718259e9ae9c584
+SHA1: 7bb787adafcd028ec0ca05175f03f2588feb2974
+SHA256: ffc03e0c658a9c6564a08e8dad282d1d0283281f311762edde58f40168a03ea0
+Section: Tweaks
+Description: Experimental fix for the official SoundCloud 2.7.2 app on iOS 6. 0.2.0 restores normal email/password login by calling SoundCloud's current web-auth endpoints natively (signature, CSRF, PKCE and OAuth code exchange), then applies the resulting token to the app. It still rewrites retired v1 API calls to v2, injects the Client ID and OAuth token, unwraps v2 collection responses, restores stream URLs, and bypasses the dead login check. 0.2.1 added an in-app DataDome captcha browser; 0.2.2 made the ES5 challenge script work on iOS 6; 0.2.3 attempted an async data-URL loader but the challenge page still stalled. 0.2.5 replaced the WebView check with a native audio form. 0.2.9 fetches the DataDome challenge with a modern iOS Safari User-Agent instead of the iOS 6 UA (DataDome was returning a Device check page with no audio), decodes HTML entities, and saves the fetched challenge to /var/mobile/Library/Preferences/wat3rsound-check.html when parsing fails. 0.2.8 fixed the silent Play audio button: it downloads the challenge WAV with the same headers/cookies as the challenge page, then plays the downloaded file with AVAudioPlayer instead of handing a remote URL to AVPlayer. The status line now reports download or audio-format errors. 0.2.7 restored the required client_id sign-in query, made the native check parse single/double quoted values and fall back to any .wav URL, and restored touches if the app left interaction disabled. Two-factor accounts are still not handled.
+Author: ryutadpole1
+Name: wat3rsound (beta)
+
