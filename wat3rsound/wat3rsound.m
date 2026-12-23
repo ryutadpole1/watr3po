@@ -1254,6 +1254,23 @@ static NSString *WSCNativeMatch(NSString *text, NSString *pattern)
     return [text substringWithRange:[match rangeAtIndex:1]];
 }
 
+static NSString *WSCNativeValue(NSString *html, NSString *key)
+{
+    NSString *pattern = [NSString stringWithFormat:@"%@\\s*:\\s*['\"]([^'\"]+)['\"]", key];
+    return WSCNativeMatch(html, pattern);
+}
+
+static NSString *WSCNativeQueryValue(NSString *urlString, NSString *key)
+{
+    NSURL *url = [NSURL URLWithString:urlString];
+    for (NSString *pair in [[url query] componentsSeparatedByString:@"&"]) {
+        NSArray *parts = [pair componentsSeparatedByString:@"="];
+        if (parts.count == 2 && [[parts objectAtIndex:0] isEqualToString:key])
+            return [[parts objectAtIndex:1] stringByReplacingPercentEscapesUsingEncoding:NSUTF8StringEncoding];
+    }
+    return nil;
+}
+
 static NSString *WSCNativeDecode(NSString *value)
 {
     return [[[value stringByReplacingOccurrencesOfString:@"&amp;" withString:@"&"]
@@ -1374,8 +1391,17 @@ static NSString *WSCNativeEncode(NSString *value)
 - (void)viewDidLoad
 {
     [super viewDidLoad];
+    self.view.userInteractionEnabled = YES;
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:NULL];
     [self fetchChallenge];
+}
+
+- (void)viewDidAppear:(BOOL)animated
+{
+    [super viewDidAppear:animated];
+    self.view.userInteractionEnabled = YES;
+    if ([[UIApplication sharedApplication] isIgnoringInteractionEvents])
+        [[UIApplication sharedApplication] endIgnoringInteractionEvents];
 }
 
 - (void)fetchChallenge
@@ -1392,6 +1418,8 @@ static NSString *WSCNativeEncode(NSString *value)
                                                        timeoutInterval:30];
     [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
     [request setValue:@"https://api-auth.soundcloud.com/" forHTTPHeaderField:@"Referer"];
+    [request setValue:@"text/html,application/xhtml+xml" forHTTPHeaderField:@"Accept"];
+    [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
 
     WSCLoginHTTP *http = [[WSCLoginHTTP alloc] initWithRequest:request
                                                     completion:^(NSData *data, NSHTTPURLResponse *response, NSURL *finalURL, NSString *location, NSError *error) {
@@ -1404,20 +1432,32 @@ static NSString *WSCNativeEncode(NSString *value)
             self.challengeURL = finalURL.absoluteString;
 
         NSString *html = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
-        NSString *audioPath = WSCNativeMatch(html, @"captchaAudioChallengePath\\s*:\\s*'([^']+)'");
-        NSString *cid = WSCNativeMatch(html, @"cid\\s*:\\s*'([^']+)'");
-        NSString *hash = WSCNativeMatch(html, @"hash\\s*:\\s*'([^']+)'");
-        NSString *userEnv = WSCNativeMatch(html, @"userEnv\\s*:\\s*'([^']+)'");
-        NSString *sParam = WSCNativeMatch(html, @"s\\s*:\\s*'([^']+)'");
-        NSString *ua = WSCNativeMatch(html, @"ua\\s*:\\s*'([^']+)'");
-        NSString *seed = WSCNativeMatch(html, @"captchaChallengeSeed\\s*:\\s*'([^']+)'");
-        NSString *audioChallenge = WSCNativeMatch(html, @"captchaAudioChallenge\\s*:\\s*'([^']+)'");
+        html = [html stringByReplacingOccurrencesOfString:@"\\/" withString:@"/"];
+        NSString *audioPath = WSCNativeValue(html, @"captchaAudioChallengePath");
+        if (!audioPath.length)
+            audioPath = WSCNativeMatch(html, @"https?://[^'\"\\s]+\\.wav");
+        NSString *cid = WSCNativeValue(html, @"cid");
+        if (!cid.length)
+            cid = WSCNativeQueryValue(self.challengeURL, @"cid");
+        NSString *hash = WSCNativeValue(html, @"hash");
+        if (!hash.length)
+            hash = WSCNativeQueryValue(self.challengeURL, @"hash");
+        NSString *userEnv = WSCNativeValue(html, @"userEnv");
+        NSString *sParam = WSCNativeValue(html, @"s");
+        NSString *ua = WSCNativeValue(html, @"ua");
+        NSString *seed = WSCNativeValue(html, @"captchaChallengeSeed");
+        if (!seed.length)
+            seed = WSCNativeMatch(html, @"image/\\d{4}-\\d{2}-\\d{2}/([A-Fa-f0-9]+)\\.jpg");
+        NSString *audioChallenge = WSCNativeValue(html, @"captchaAudioChallenge");
         NSString *icid = WSCNativeMatch(html, @"'&icid='\\s*\\+\\s*encodeURIComponent\\(\\s*'([^']+)'\\s*\\)");
+        if (!icid.length)
+            icid = WSCNativeQueryValue(self.challengeURL, @"initialCid");
         NSString *env = WSCNativeMatch(html, @"'&ddCaptchaEnv='\\s*\\+\\s*encodeURIComponent\\(\\s*'([^']+)'\\s*\\)");
         NSString *referer = WSCNativeMatch(html, @"ddm\\.referer\\s*=\\s*htmlDecode\\(\\s*'([^']+)'\\s*\\)");
 
         if (!audioPath.length || !cid.length || !hash.length || !userEnv.length || !seed.length) {
-            self.statusLabel.text = @"Could not read the audio challenge. Tap Reload check.";
+            NSString *title = WSCNativeMatch(html, @"<title>([^<]*)</title>") ?: @"no title";
+            self.statusLabel.text = [NSString stringWithFormat:@"Could not read the check (%lu bytes, %@). Tap Reload check.", (unsigned long)data.length, title];
             return;
         }
 
@@ -1704,7 +1744,8 @@ static void WSCPerformLogin(NSString *username, NSString *password, id authObjec
                                                      completion:^(NSData *data, NSHTTPURLResponse *response, NSURL *finalURL, NSString *location, NSError *error) {
         if (WSCMaybePresentDataDomeChallenge(data, response.statusCode, authObject))
             return;
-        NSString *signInURL = [WSCAuthHost stringByAppendingString:@"/sign-in"];
+        NSString *signInURL = [NSString stringWithFormat:@"%@/sign-in?client_id=%@",
+                               WSCAuthHost, WSCFormEncode(WSCWebClientID)];
         NSDictionary *signInBody = @{
             @"client_id": WSCWebClientID,
             @"recaptcha_pubkey": WSCDefaultRecaptchaKey,
@@ -1715,13 +1756,7 @@ static void WSCPerformLogin(NSString *username, NSString *password, id authObjec
             @"user_agent": userAgent
         };
 
-        NSMutableURLRequest *signInRequest = WSCJSONRequest(signInURL, signInBody);
-        [signInRequest setValue:nil forHTTPHeaderField:@"Origin"];
-        [signInRequest setValue:nil forHTTPHeaderField:@"Referer"];
-        [signInRequest setValue:nil forHTTPHeaderField:@"X-Csrf-Token"];
-        [signInRequest setValue:nil forHTTPHeaderField:@"X-Anonymous-Id"];
-        [signInRequest setValue:nil forHTTPHeaderField:@"X-Tracking-Anonymous-Id"];
-        WSCLoginHTTP *signIn = [[WSCLoginHTTP alloc] initWithRequest:signInRequest
+        WSCLoginHTTP *signIn = [[WSCLoginHTTP alloc] initWithRequest:WSCJSONRequest(signInURL, signInBody)
                                                           completion:^(NSData *signData, NSHTTPURLResponse *signResponse, NSURL *signFinalURL, NSString *signLocation, NSError *signError) {
             if (signError) {
                 finish(nil, signError);
