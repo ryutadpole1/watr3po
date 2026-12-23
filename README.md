@@ -7,6 +7,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.8 skips the `CBLActiveUser` notification/contact calls whose completion blocks crash after login; it does not modify requests.
 - **wat3rsound** (`com.wat3ruse.wat3rsound`, beta) — MobileSubstrate tweak for the official SoundCloud 2.7.2 app on iOS 6. 0.2.1 restores normal email/password login through SoundCloud's current web-auth flow, with an in-app DataDome captcha browser, then rewrites retired v1 API calls to v2 and restores stream URLs.
+- **SoundCloud 2.7.2 (wat3rsound)** (`com.wat3ruse.soundcloud272`) — Cydia app package that installs the decrypted SoundCloud 2.7.2 app and depends on `com.wat3ruse.wat3rsound`.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
 
 ## wat3rsound 0.2.1 beta
@@ -16,7 +17,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - If SoundCloud returns its DataDome captcha, the tweak opens the challenge in an in-app browser. Solve it there and tap **Continue**; the login retries on the same Wi-Fi or cellular connection.
 - The resulting token is applied to `SCSoundCloudAPIAuthentication` and saved to the app's `NSUserDefaults` and `/var/mobile/Documents/wat3rsound.json`.
 - Two-factor accounts are not handled yet.
-- A pre-patched SoundCloud 2.7.2 IPA with the dylib already injected is available at `ipas/SoundCloud-2.7.2-wat3rsound.ipa`.
+- Install either the **SoundCloud 2.7.2 (wat3rsound)** Cydia package (it depends on the tweak and installs the app), or sideload the pre-patched IPA at `ipas/SoundCloud-2.7.2-wat3rsound.ipa`.
 
 ## FutiOS 1.7.0
 

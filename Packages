@@ -148,6 +148,21 @@ Description: watcord3r records the iOS 6 screen to an MP4 video. Start from the 
 Author: ryutadpole1
 Name: watcord3r
 
+Package: com.wat3ruse.soundcloud272
+Version: 2.7.2-1
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: com.wat3ruse.wat3rsound (>= 0.2.1~beta1), firmware (>= 6.0)
+Filename: debs/com.wat3ruse.soundcloud272_2.7.2-1_iphoneos-arm.deb
+Size: 12198152
+MD5sum: 88ee9f26e1015c955fdfb4d6e591a0f8
+SHA1: b840666b6165a092b81ead49bb7e1b4281b9e461
+SHA256: 489dfa79e277819b21a7090940013b6bf5357e34604a78c8baed56600865f52a
+Section: Apps
+Description: Patched SoundCloud 2.7.2 app for iOS 6. Installs the decrypted SoundCloud app and depends on the wat3rsound tweak, which performs the login and API fixes. Use the pre-patched IPA from the repo instead if you cannot use MobileSubstrate.
+Author: ryutadpole1
+Name: SoundCloud 2.7.2 (wat3rsound)
+
 Package: com.wat3ruse.wat3rsound
 Version: 0.2.0~beta1
 Architecture: iphoneos-arm
