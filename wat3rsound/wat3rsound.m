@@ -1294,7 +1294,7 @@ static NSString *WSCNativeEncode(NSString *value)
 @property (nonatomic, retain) NSString *challengeURL;
 @property (nonatomic, copy) WSCDataDomeCompletion completion;
 @property (nonatomic, retain) NSDictionary *config;
-@property (nonatomic, retain) AVPlayer *player;
+@property (nonatomic, retain) AVAudioPlayer *audioPlayer;
 @property (nonatomic, retain) UILabel *statusLabel;
 @property (nonatomic, retain) UIButton *playButton;
 @property (nonatomic, retain) UIButton *verifyButton;
@@ -1490,11 +1490,45 @@ static NSString *WSCNativeEncode(NSString *value)
         self.statusLabel.text = @"Audio URL is missing.";
         return;
     }
-    if (!self.player)
-        self.player = [[AVPlayer alloc] initWithURL:url];
-    [self.player seekToTime:kCMTimeZero];
-    [self.player play];
-    self.statusLabel.text = @"Playing. Enter the six digits you hear.";
+
+    [self.audioPlayer stop];
+    self.audioPlayer = nil;
+    self.playButton.enabled = NO;
+    self.statusLabel.text = @"Loading audio...";
+
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
+                                                           cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                       timeoutInterval:30];
+    [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
+    [request setValue:self.challengeURL forHTTPHeaderField:@"Referer"];
+    [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
+
+    WSCLoginHTTP *http = [[WSCLoginHTTP alloc] initWithRequest:request
+                                                    completion:^(NSData *data, NSHTTPURLResponse *response, NSURL *finalURL, NSString *location, NSError *error) {
+        self.playButton.enabled = YES;
+        if (error || !data.length || response.statusCode >= 400) {
+            self.statusLabel.text = [NSString stringWithFormat:@"Audio download failed (HTTP %ld, %lu bytes).",
+                                     (long)response.statusCode, (unsigned long)data.length];
+            return;
+        }
+        NSError *audioError = nil;
+        AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithData:data error:&audioError];
+        if (!player) {
+            self.statusLabel.text = [NSString stringWithFormat:@"Audio format not supported: %@",
+                                     audioError.localizedDescription ?: @"unknown error"];
+            return;
+        }
+        self.audioPlayer = player;
+        [player release];
+        [[AVAudioSession sharedInstance] setActive:YES error:NULL];
+        [self.audioPlayer prepareToPlay];
+        if (![self.audioPlayer play])
+            self.statusLabel.text = @"Audio could not start.";
+        else
+            self.statusLabel.text = @"Playing. Enter the six digits you hear.";
+    }];
+    [http start];
+    [http release];
 }
 
 - (void)verifyTapped:(id)sender
@@ -1555,8 +1589,8 @@ static NSString *WSCNativeEncode(NSString *value)
 
 - (void)reloadTapped:(id)sender
 {
-    [self.player pause];
-    self.player = nil;
+    [self.audioPlayer stop];
+    self.audioPlayer = nil;
     self.config = nil;
     self.codeField.text = @"";
     [self fetchChallenge];
@@ -1572,7 +1606,7 @@ static NSString *WSCNativeEncode(NSString *value)
     if (self.finished)
         return;
     self.finished = YES;
-    [self.player pause];
+    [self.audioPlayer stop];
     WSCDataDomeCompletion completion = [[self.completion copy] autorelease];
     self.completion = nil;
     UIViewController *presenter = self.navigationController ?: self;
@@ -1587,7 +1621,7 @@ static NSString *WSCNativeEncode(NSString *value)
     [_challengeURL release];
     [_completion release];
     [_config release];
-    [_player release];
+    [_audioPlayer release];
     [_statusLabel release];
     [_playButton release];
     [_verifyButton release];
