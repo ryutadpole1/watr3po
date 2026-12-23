@@ -44,6 +44,7 @@ chmod 644 .build/DEBIAN/control
 chmod 755 .build/Library/MobileSubstrate/DynamicLibraries/wat3rsound.dylib
 chmod 644 .build/Library/MobileSubstrate/DynamicLibraries/wat3rsound.plist
 chmod 644 .build/var/mobile/Documents/wat3rsound.example.json
+chmod 644 .build/usr/share/wat3rsound/datadome.js
 
 dpkg-deb -Zgzip --root-owner-group -b .build "$DEB"
 echo "built $DEB"

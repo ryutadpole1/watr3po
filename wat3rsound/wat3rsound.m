@@ -717,7 +717,11 @@ typedef void (^WSCLoginCompletion)(NSData *data, NSHTTPURLResponse *response, NS
     [self.data setLength:0];
 
     if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
-        for (NSString *key in [(NSHTTPURLResponse *)response allHeaderFields]) {
+        NSDictionary *headers = [(NSHTTPURLResponse *)response allHeaderFields];
+        NSArray *cookies = [NSHTTPCookie cookiesWithResponseHeaderFields:headers forURL:response.URL];
+        if (cookies.count)
+            [[NSHTTPCookieStorage sharedHTTPCookieStorage] setCookies:cookies forURL:response.URL mainDocumentURL:nil];
+        for (NSString *key in headers) {
             if ([key caseInsensitiveCompare:@"Location"] == NSOrderedSame) {
                 self.redirectLocation = [[(NSHTTPURLResponse *)response allHeaderFields] objectForKey:key];
                 break;
@@ -738,9 +742,13 @@ typedef void (^WSCLoginCompletion)(NSData *data, NSHTTPURLResponse *response, NS
     if (redirectResponse) {
         self.finalURL = request.URL;
         if ([redirectResponse isKindOfClass:[NSHTTPURLResponse class]]) {
-            for (NSString *key in [(NSHTTPURLResponse *)redirectResponse allHeaderFields]) {
+            NSDictionary *headers = [(NSHTTPURLResponse *)redirectResponse allHeaderFields];
+            NSArray *cookies = [NSHTTPCookie cookiesWithResponseHeaderFields:headers forURL:redirectResponse.URL];
+            if (cookies.count)
+                [[NSHTTPCookieStorage sharedHTTPCookieStorage] setCookies:cookies forURL:redirectResponse.URL mainDocumentURL:nil];
+            for (NSString *key in headers) {
                 if ([key caseInsensitiveCompare:@"Location"] == NSOrderedSame) {
-                    self.redirectLocation = [[(NSHTTPURLResponse *)redirectResponse allHeaderFields] objectForKey:key];
+                    self.redirectLocation = [headers objectForKey:key];
                     break;
                 }
             }
@@ -966,12 +974,58 @@ static void WSCLoginFailed(id authObject, NSError *error)
         [alert release];
     });
 }
+static NSString *WSCDataDomeJS(void)
+{
+    static NSString *javascript;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *path = @"/usr/share/wat3rsound/datadome.js";
+        javascript = [[NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL] retain];
+        if (!javascript.length) {
+            WSCLog(@"DataDome JavaScript resource is missing at %@", path);
+            javascript = [@"" retain];
+        }
+    });
+    return javascript;
+}
+
+static void WSCSetDataDomeCookie(NSString *cookie)
+{
+    if (!cookie.length)
+        return;
+
+    NSString *value = nil;
+    for (NSString *part in [cookie componentsSeparatedByString:@";"]) {
+        NSString *item = [part stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if ([item hasPrefix:@"datadome="]) {
+            value = [item substringFromIndex:[@"datadome=" length]];
+            break;
+        }
+    }
+    if (!value.length)
+        return;
+
+    NSDictionary *properties = @{
+        NSHTTPCookieName: @"datadome",
+        NSHTTPCookieValue: value,
+        NSHTTPCookieDomain: @".soundcloud.com",
+        NSHTTPCookiePath: @"/",
+        NSHTTPCookieSecure: @"TRUE",
+        NSHTTPCookieExpires: [NSDate dateWithTimeIntervalSinceNow:31536000]
+    };
+    NSHTTPCookie *parsed = [NSHTTPCookie cookieWithProperties:properties];
+    if (parsed)
+        [[NSHTTPCookieStorage sharedHTTPCookieStorage] setCookie:parsed];
+}
+
+
 
 @interface WSCDataDomeController : UIViewController <UIWebViewDelegate>
 @property (nonatomic, retain) UIWebView *webView;
 @property (nonatomic, retain) NSString *challengeURL;
 @property (nonatomic, copy) WSCDataDomeCompletion completion;
 @property (nonatomic, assign) BOOL finished;
+@property (nonatomic, assign) BOOL injected;
 - (id)initWithChallengeURL:(NSString *)url completion:(WSCDataDomeCompletion)completion;
 @end
 
@@ -983,6 +1037,15 @@ static void WSCLoginFailed(id authObject, NSError *error)
     if (self) {
         self.challengeURL = url;
         self.completion = completion;
+        self.title = @"SoundCloud check";
+        self.navigationItem.prompt = @"Complete the check. If it stays on verifying, tap the audio button.";
+        self.navigationItem.leftBarButtonItem = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                                                              target:self
+                                                                                              action:@selector(cancelTapped:)] autorelease];
+        self.navigationItem.rightBarButtonItem = [[[UIBarButtonItem alloc] initWithTitle:@"Continue"
+                                                                                  style:UIBarButtonItemStyleDone
+                                                                                 target:self
+                                                                                 action:@selector(doneTapped:)] autorelease];
     }
     return self;
 }
@@ -991,43 +1054,45 @@ static void WSCLoginFailed(id authObject, NSError *error)
 {
     UIView *root = [[UIView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     root.backgroundColor = [UIColor whiteColor];
+    root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.view = root;
     [root release];
 
-    CGFloat height = CGRectGetHeight(self.view.bounds);
-    CGFloat width = CGRectGetWidth(self.view.bounds);
-    UIWebView *web = [[UIWebView alloc] initWithFrame:CGRectMake(0, 0, width, height - 44)];
+    UIWebView *web = [[UIWebView alloc] initWithFrame:self.view.bounds];
     web.delegate = self;
     web.scalesPageToFit = YES;
+    web.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.webView = web;
     [web release];
     [self.view addSubview:self.webView];
-
-    UIToolbar *bar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, height - 44, width, 44)];
-    UIBarButtonItem *cancel = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
-                                                                           target:self
-                                                                           action:@selector(cancelTapped:)];
-    UIBarButtonItem *flex = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
-                                                                          target:nil
-                                                                          action:nil];
-    UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithTitle:@"Continue"
-                                                             style:UIBarButtonItemStyleDone
-                                                            target:self
-                                                            action:@selector(doneTapped:)];
-    bar.items = @[ cancel, flex, done ];
-    [cancel release];
-    [flex release];
-    [done release];
-    [self.view addSubview:bar];
-    [bar release];
 }
 
 - (void)viewDidLoad
 {
     [super viewDidLoad];
+
     NSURL *url = [NSURL URLWithString:self.challengeURL];
-    if (url)
-        [self.webView loadRequest:[NSURLRequest requestWithURL:url]];
+    if (!url)
+        return;
+
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
+                                                           cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                       timeoutInterval:30];
+    [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"https://api-auth.soundcloud.com/" forHTTPHeaderField:@"Referer"];
+    [request setValue:@"text/html,application/xhtml+xml" forHTTPHeaderField:@"Accept"];
+    [self.webView loadRequest:request];
+}
+
+- (BOOL)webView:(UIWebView *)webView shouldStartLoadWithRequest:(NSURLRequest *)request navigationType:(UIWebViewNavigationType)navigationType
+{
+    if ([[[request URL] scheme] isEqualToString:@"wscdatadome"]) {
+        NSString *cookie = WSCQueryValue([[request URL] absoluteString], @"cookie");
+        WSCSetDataDomeCookie(cookie);
+        [self finishWithSolved:YES];
+        return NO;
+    }
+    return YES;
 }
 
 - (void)cancelTapped:(id)sender
@@ -1049,7 +1114,8 @@ static void WSCLoginFailed(id authObject, NSError *error)
         WSCLog(@"captcha finished, cookies=%lu", (unsigned long)[[NSHTTPCookieStorage sharedHTTPCookieStorage] cookies].count);
     WSCDataDomeCompletion completion = [[self.completion copy] autorelease];
     self.completion = nil;
-    [self dismissViewControllerAnimated:YES completion:^{
+    UIViewController *presenter = self.navigationController ?: self;
+    [presenter dismissViewControllerAnimated:YES completion:^{
         if (completion)
             completion(solved);
     }];
@@ -1058,6 +1124,18 @@ static void WSCLoginFailed(id authObject, NSError *error)
 - (void)webViewDidFinishLoad:(UIWebView *)webView
 {
     WSCLog(@"captcha page loaded: %@", webView.request.URL.absoluteString);
+    if (self.injected)
+        return;
+    self.injected = YES;
+
+    NSString *modern = [webView stringByEvaluatingJavaScriptFromString:@"(typeof window.sliderCaptcha === 'undefined') ? '1' : '0'"];
+    if (![modern isEqualToString:@"1"])
+        return;
+
+    NSString *listener = @"window.addEventListener('message',function(e){try{var d=JSON.parse(e.data);if(d&&d.cookie){window.location.href='wscdatadome://solved?cookie='+encodeURIComponent(d.cookie);}}catch(err){}},false);";
+    NSString *javascript = [NSString stringWithFormat:@"%@\n%@\ntry{var ev=document.createEvent('Event');ev.initEvent('DOMContentLoaded',true,true);document.dispatchEvent(ev);}catch(e){}", WSCDataDomeJS(), listener];
+    NSString *result = [webView stringByEvaluatingJavaScriptFromString:javascript];
+    WSCLog(@"captcha script injected: %@", result ?: @"nil");
 }
 
 - (void)webView:(UIWebView *)webView didFailLoadWithError:(NSError *)error
@@ -1129,7 +1207,9 @@ static void WSCPresentDataDomeChallenge(NSString *challengeURL, id authObject)
                 WSCLoginFailed(WSCPendingAuthObject, WSCError(@"Login cancelled."));
             }
         }];
-        [top presentViewController:controller animated:YES completion:NULL];
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:controller];
+        [top presentViewController:navigation animated:YES completion:NULL];
+        [navigation release];
         [controller release];
     });
 }

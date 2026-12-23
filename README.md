@@ -6,9 +6,16 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.8 skips the `CBLActiveUser` notification/contact calls whose completion blocks crash after login; it does not modify requests.
-- **wat3rsound** (`com.wat3ruse.wat3rsound`, beta) — MobileSubstrate tweak for the official SoundCloud 2.7.2 app on iOS 6. 0.2.1 restores normal email/password login through SoundCloud's current web-auth flow, with an in-app DataDome captcha browser, then rewrites retired v1 API calls to v2 and restores stream URLs.
+- **wat3rsound** (`com.wat3ruse.wat3rsound`, beta) — MobileSubstrate tweak for the official SoundCloud 2.7.2 app on iOS 6. 0.2.2 restores normal email/password login through SoundCloud's current web-auth flow, with an iOS 6-compatible in-app DataDome captcha browser, then rewrites retired v1 API calls to v2 and restores stream URLs.
 - **SoundCloud 2.7.2 (wat3rsound)** (`com.wat3ruse.soundcloud272`) — Cydia app package that installs the decrypted SoundCloud 2.7.2 app and depends on `com.wat3ruse.wat3rsound`.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
+
+## wat3rsound 0.2.2 beta
+
+- The DataDome challenge page ships modern JavaScript that iOS 6 WebKit cannot parse, which left the page on "Verifying device" with dead buttons. The tweak now loads an ES5 build of the challenge script (Babel, iOS 6 target) plus Promise, Set, Array.from, Object.assign and crypto/performance shims, then runs it in the real challenge page so the captcha renders.
+- When the audio challenge is solved, the page posts its `datadome` cookie. The tweak catches that cookie, stores it for `.soundcloud.com`, closes the browser, and retries sign-in on the same connection.
+- Use the **audio** button if the visual puzzle does not load. Enter all six digits and tap Verify. **Cancel** and **Continue** now work.
+- Two-factor accounts are still not handled.
 
 ## wat3rsound 0.2.1 beta
 
