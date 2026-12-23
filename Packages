@@ -13,6 +13,21 @@ Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, t
 Author: ryutadpole1
 Name: FutiOS
 
+Package: com.wat3ruse.messengeri6fix
+Version: 0.1.0~beta1
+Architecture: iphoneos-arm
+Maintainer: wat3ruse
+Depends: mobilesubstrate, firmware (>= 6.0)
+Filename: debs/com.wat3ruse.messengeri6fix_0.1.0~beta1_iphoneos-arm.deb
+Size: 6066
+MD5sum: 627c531d8f76d7cb9f9b4ec516248eb4
+SHA1: 6dcb254e94e45f51671b0b4aaebb69011d91436e
+SHA256: ff0963b4970c9c13af5ef3f5579f299bc6cdc941ed6050e831aa93e78428bf34
+Section: Tweaks
+Description: Compatibility fix for old Facebook Messenger builds on iOS 6. Reports FBAppVersion 447.0.0.43.106 and FBPlatformVersion 447.0.0 without editing the signed app, suppresses forced-update alerts, rewrites the FBAV token in the User-Agent, and can import Facebook web-session cookies from /var/mobile/Documents/messenger.json for login-less session restore. Server-side minimum-version and end-to-end-encryption rules are outside the tweak's control.
+Author: wat3ruse
+Name: Messenger iOS 6 Fix
+
 Package: com.wat3ruse.pinteresti6fix
 Version: 1.0.1
 Architecture: iphoneos-arm

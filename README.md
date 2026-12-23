@@ -10,6 +10,33 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **SoundCloud 2.7.2 (wat3rsound)** (`com.wat3ruse.soundcloud272`) — Cydia app package that installs the decrypted SoundCloud 2.7.2 app and depends on `com.wat3ruse.wat3rsound`.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
 
+## Messenger iOS 6 Fix 0.1.0 beta
+
+Package `com.wat3ruse.messengeri6fix` targets `com.facebook.Messenger` on iOS 6.
+
+- Reports `FBAppVersion` `447.0.0.43.106` and `FBPlatformVersion` `447.0.0` from inside the process, without editing the signed app.
+- Rewrites the `FBAV/...` token in the outgoing User-Agent to match.
+- Suppresses forced-update alerts containing “update required”, “new version”, “no longer supported”, “please update” or “upgrade required”.
+- Optionally imports Facebook web-session cookies from `/var/mobile/Documents/messenger.json` at launch.
+
+The version spoof gets past Messenger's client-side “wrong credentials” wall. Facebook still enforces server-side minimum client versions and has moved some messaging to end-to-end encryption, so it will not work for every account or build. It cannot restore a protocol the server no longer accepts.
+
+Cookie import format (create the file with iFile/Filza or SSH):
+
+```json
+{
+    "cookies": {
+        "c_user": "...",
+        "xs": "...",
+        "datr": "...",
+        "sb": "...",
+        "fr": "..."
+    }
+}
+```
+
+The cookies must come from a logged-in Facebook web session. `c_user` and `xs` are the important ones. Install the tweak, respring, then launch Messenger.
+
 ## wat3rsound 0.2.10 beta
 - The check screen now clears every `UIApplication` interaction-ignore count and re-enables the window/view hierarchy, so Cancel and Reload keep working.
 - A DataDome **Device check** page is now labelled correctly: it is a passive JavaScript check, not an audio puzzle. It has nothing to press.
