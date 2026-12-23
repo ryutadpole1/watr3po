@@ -259,3 +259,19 @@ Description: Experimental fix for the official SoundCloud 2.7.2 app on iOS 6. 0.
 Author: ryutadpole1
 Name: wat3rsound (beta)
 
+Package: com.wat3ruse.wat3rsound
+Version: 0.2.6~beta1
+Architecture: iphoneos-arm
+Maintainer: ryutadpole1
+Depends: mobilesubstrate (>= 0.9.5000), firmware (>= 6.0)
+Conflicts: space.kern0x1b.soundcloudfix
+Filename: debs/com.wat3ruse.wat3rsound_0.2.6~beta1_iphoneos-arm.deb
+Size: 50834
+MD5sum: 0c00409d93bb47fb80a10d0196280555
+SHA1: e616be22d65a411fda8e9a79ca92ef01bd8e59d2
+SHA256: fed1c70a84636c5f4f380badacd0e1c2b2efb5a24888f294af71df0e3af5d212
+Section: Tweaks
+Description: Experimental fix for the official SoundCloud 2.7.2 app on iOS 6. 0.2.0 restores normal email/password login by calling SoundCloud's current web-auth endpoints natively (signature, CSRF, PKCE and OAuth code exchange), then applies the resulting token to the app. It still rewrites retired v1 API calls to v2, injects the Client ID and OAuth token, unwraps v2 collection responses, restores stream URLs, and bypasses the dead login check. 0.2.1 added an in-app DataDome captcha browser; 0.2.2 made the ES5 challenge script work on iOS 6; 0.2.3 attempted an async data-URL loader but the challenge page still stalled. 0.2.5 replaced the WebView check with a native audio form. 0.2.6 stops DataDome from appearing at all: the sign-in POST no longer includes the client_id query string or the browser Origin/Referer/CSRF headers that trigger DataDome. Without them api-auth returns a normal 401 for bad credentials and the normal auth response for good ones. The native audio check remains as a fallback. Two-factor accounts are still not handled.
+Author: ryutadpole1
+Name: wat3rsound (beta)
+

@@ -1704,8 +1704,7 @@ static void WSCPerformLogin(NSString *username, NSString *password, id authObjec
                                                      completion:^(NSData *data, NSHTTPURLResponse *response, NSURL *finalURL, NSString *location, NSError *error) {
         if (WSCMaybePresentDataDomeChallenge(data, response.statusCode, authObject))
             return;
-        NSString *signInURL = [NSString stringWithFormat:@"%@/sign-in?client_id=%@",
-                               WSCAuthHost, WSCFormEncode(WSCWebClientID)];
+        NSString *signInURL = [WSCAuthHost stringByAppendingString:@"/sign-in"];
         NSDictionary *signInBody = @{
             @"client_id": WSCWebClientID,
             @"recaptcha_pubkey": WSCDefaultRecaptchaKey,
@@ -1716,7 +1715,13 @@ static void WSCPerformLogin(NSString *username, NSString *password, id authObjec
             @"user_agent": userAgent
         };
 
-        WSCLoginHTTP *signIn = [[WSCLoginHTTP alloc] initWithRequest:WSCJSONRequest(signInURL, signInBody)
+        NSMutableURLRequest *signInRequest = WSCJSONRequest(signInURL, signInBody);
+        [signInRequest setValue:nil forHTTPHeaderField:@"Origin"];
+        [signInRequest setValue:nil forHTTPHeaderField:@"Referer"];
+        [signInRequest setValue:nil forHTTPHeaderField:@"X-Csrf-Token"];
+        [signInRequest setValue:nil forHTTPHeaderField:@"X-Anonymous-Id"];
+        [signInRequest setValue:nil forHTTPHeaderField:@"X-Tracking-Anonymous-Id"];
+        WSCLoginHTTP *signIn = [[WSCLoginHTTP alloc] initWithRequest:signInRequest
                                                           completion:^(NSData *signData, NSHTTPURLResponse *signResponse, NSURL *signFinalURL, NSString *signLocation, NSError *signError) {
             if (signError) {
                 finish(nil, signError);

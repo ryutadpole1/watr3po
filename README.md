@@ -6,9 +6,15 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 
 - **watcord3r** (`com.wat3ruse.screenrecorder`) — iOS 6+ screen recorder for armv7/armv7s (iPhone 4/4S/5, iPad 2/3/4, iPod touch 5). Includes the **watcord3r** app.
 - **watint3rest** (`com.wat3ruse.pinteresti6fix`) — MobileSubstrate tweak for Pinterest 3.8.1 on iOS 6. 1.0.8 skips the `CBLActiveUser` notification/contact calls whose completion blocks crash after login; it does not modify requests.
-- **wat3rsound** (`com.wat3ruse.wat3rsound`, beta) — MobileSubstrate tweak for the official SoundCloud 2.7.2 app on iOS 6. 0.2.5 restores normal email/password login through SoundCloud's current web-auth flow, with a native iOS 6 audio captcha form, then rewrites retired v1 API calls to v2 and restores stream URLs.
+- **wat3rsound** (`com.wat3ruse.wat3rsound`, beta) — MobileSubstrate tweak for the official SoundCloud 2.7.2 app on iOS 6. 0.2.6 avoids DataDome entirely by posting to SoundCloud sign-in without the browser headers that trigger it, then rewrites retired v1 API calls to v2 and restores stream URLs.
 - **SoundCloud 2.7.2 (wat3rsound)** (`com.wat3ruse.soundcloud272`) — Cydia app package that installs the decrypted SoundCloud 2.7.2 app and depends on `com.wat3ruse.wat3rsound`.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
+
+## wat3rsound 0.2.6 beta
+
+- Root cause of the loop: adding `?client_id=...` plus browser `Origin`/`Referer`/CSRF headers to the sign-in POST makes `api-auth.soundcloud.com/sign-in` return DataDome's challenge JSON. That is why the check page kept appearing and why it had no usable audio challenge.
+- 0.2.6 posts to `/sign-in` without the query string and without `Origin`, `Referer`, `X-Csrf-Token`, `X-Anonymous-Id` or `X-Tracking-Anonymous-Id`. The same request returns a normal `401` for wrong credentials instead of a DataDome challenge.
+- The native audio check remains only as a fallback if a device still receives a challenge.
 
 ## wat3rsound 0.2.5 beta
 
