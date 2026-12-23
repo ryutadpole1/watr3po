@@ -27,6 +27,7 @@ cp -a layout/. .build/
     -framework Foundation \
     -framework UIKit \
     -framework Security \
+    -framework AVFoundation \
     -lobjc \
     -Wl,-install_name,/Library/MobileSubstrate/DynamicLibraries/wat3rsound.dylib \
     -Wl,-undefined,dynamic_lookup \

@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <stdarg.h>
@@ -1239,6 +1240,323 @@ static NSString *WSCDataDomeChallengeURL(NSData *data)
     return url;
 }
 
+static void WSCSetDataDomeCookie(NSString *cookie);
+
+
+static NSString *WSCNativeMatch(NSString *text, NSString *pattern)
+{
+    if (!text.length)
+        return nil;
+    NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:pattern options:0 error:NULL];
+    NSTextCheckingResult *match = [regex firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
+    if (!match || match.numberOfRanges < 2)
+        return nil;
+    return [text substringWithRange:[match rangeAtIndex:1]];
+}
+
+static NSString *WSCNativeDecode(NSString *value)
+{
+    return [[[value stringByReplacingOccurrencesOfString:@"&amp;" withString:@"&"]
+             stringByReplacingOccurrencesOfString:@"&#39;" withString:@"'"]
+            stringByReplacingOccurrencesOfString:@"&quot;" withString:@"\""];
+}
+
+static NSString *WSCNativeEncode(NSString *value)
+{
+    if (!value)
+        return @"";
+    CFStringRef escaped = CFURLCreateStringByAddingPercentEscapes(NULL,
+                                                                  (CFStringRef)value,
+                                                                  NULL,
+                                                                  CFSTR("!*'();:@&=+$,/?%#[]"),
+                                                                  kCFStringEncodingUTF8);
+    return [(NSString *)escaped autorelease];
+}
+
+@interface WSCNativeCaptchaController : UIViewController
+@property (nonatomic, retain) NSString *challengeURL;
+@property (nonatomic, copy) WSCDataDomeCompletion completion;
+@property (nonatomic, retain) NSDictionary *config;
+@property (nonatomic, retain) AVPlayer *player;
+@property (nonatomic, retain) UILabel *statusLabel;
+@property (nonatomic, retain) UIButton *playButton;
+@property (nonatomic, retain) UIButton *verifyButton;
+@property (nonatomic, retain) UIButton *reloadButton;
+@property (nonatomic, retain) UITextField *codeField;
+@property (nonatomic, assign) BOOL finished;
+@property (nonatomic, assign) BOOL loading;
+- (id)initWithChallengeURL:(NSString *)url completion:(WSCDataDomeCompletion)completion;
+@end
+
+@implementation WSCNativeCaptchaController
+
+- (id)initWithChallengeURL:(NSString *)url completion:(WSCDataDomeCompletion)completion
+{
+    self = [super init];
+    if (self) {
+        self.challengeURL = url;
+        self.completion = completion;
+        self.title = @"SoundCloud check";
+        self.navigationItem.leftBarButtonItem = [[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                                                              target:self
+                                                                                              action:@selector(cancelTapped:)] autorelease];
+    }
+    return self;
+}
+
+- (void)loadView
+{
+    UIView *root = [[UIView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
+    root.backgroundColor = [UIColor whiteColor];
+    root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.view = root;
+    [root release];
+
+    CGFloat width = CGRectGetWidth(self.view.bounds);
+    UILabel *intro = [[UILabel alloc] initWithFrame:CGRectMake(18, 24, width - 36, 70)];
+    intro.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    intro.backgroundColor = [UIColor clearColor];
+    intro.numberOfLines = 0;
+    intro.font = [UIFont systemFontOfSize:15];
+    intro.text = @"Tap Play audio, listen to the six digits, then type them below.";
+    [self.view addSubview:intro];
+    [intro release];
+
+    UIButton *play = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    play.frame = CGRectMake(18, 108, width - 36, 44);
+    play.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [play setTitle:@"Play audio" forState:UIControlStateNormal];
+    [play addTarget:self action:@selector(playTapped:) forControlEvents:UIControlEventTouchUpInside];
+    play.enabled = NO;
+    self.playButton = play;
+    [self.view addSubview:play];
+
+    UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(18, 166, width - 36, 52)];
+    field.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    field.borderStyle = UITextBorderStyleRoundedRect;
+    field.font = [UIFont boldSystemFontOfSize:28];
+    field.keyboardType = UIKeyboardTypeNumberPad;
+    field.textAlignment = NSTextAlignmentCenter;
+    field.placeholder = @"6 digits";
+    self.codeField = field;
+    [self.view addSubview:field];
+    [field release];
+
+    UIButton *verify = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    verify.frame = CGRectMake(18, 230, width - 36, 44);
+    verify.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [verify setTitle:@"Verify" forState:UIControlStateNormal];
+    [verify addTarget:self action:@selector(verifyTapped:) forControlEvents:UIControlEventTouchUpInside];
+    verify.enabled = NO;
+    self.verifyButton = verify;
+    [self.view addSubview:verify];
+
+    UIButton *reload = [UIButton buttonWithType:UIButtonTypeRoundedRect];
+    reload.frame = CGRectMake(18, 284, width - 36, 40);
+    reload.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [reload setTitle:@"Reload check" forState:UIControlStateNormal];
+    [reload addTarget:self action:@selector(reloadTapped:) forControlEvents:UIControlEventTouchUpInside];
+    self.reloadButton = reload;
+    [self.view addSubview:reload];
+
+    UILabel *status = [[UILabel alloc] initWithFrame:CGRectMake(18, 336, width - 36, 80)];
+    status.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    status.backgroundColor = [UIColor clearColor];
+    status.numberOfLines = 0;
+    status.font = [UIFont systemFontOfSize:14];
+    status.textColor = [UIColor darkGrayColor];
+    status.text = @"Loading check...";
+    self.statusLabel = status;
+    [self.view addSubview:status];
+    [status release];
+}
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:NULL];
+    [self fetchChallenge];
+}
+
+- (void)fetchChallenge
+{
+    if (self.loading)
+        return;
+    self.loading = YES;
+    self.playButton.enabled = NO;
+    self.verifyButton.enabled = NO;
+    self.statusLabel.text = @"Loading check...";
+
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:self.challengeURL]
+                                                           cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                       timeoutInterval:30];
+    [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"https://api-auth.soundcloud.com/" forHTTPHeaderField:@"Referer"];
+
+    WSCLoginHTTP *http = [[WSCLoginHTTP alloc] initWithRequest:request
+                                                    completion:^(NSData *data, NSHTTPURLResponse *response, NSURL *finalURL, NSString *location, NSError *error) {
+        self.loading = NO;
+        if (error || !data.length) {
+            self.statusLabel.text = @"Could not load the check. Tap Reload check.";
+            return;
+        }
+        if (finalURL.absoluteString.length)
+            self.challengeURL = finalURL.absoluteString;
+
+        NSString *html = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
+        NSString *audioPath = WSCNativeMatch(html, @"captchaAudioChallengePath\\s*:\\s*'([^']+)'");
+        NSString *cid = WSCNativeMatch(html, @"cid\\s*:\\s*'([^']+)'");
+        NSString *hash = WSCNativeMatch(html, @"hash\\s*:\\s*'([^']+)'");
+        NSString *userEnv = WSCNativeMatch(html, @"userEnv\\s*:\\s*'([^']+)'");
+        NSString *sParam = WSCNativeMatch(html, @"s\\s*:\\s*'([^']+)'");
+        NSString *ua = WSCNativeMatch(html, @"ua\\s*:\\s*'([^']+)'");
+        NSString *seed = WSCNativeMatch(html, @"captchaChallengeSeed\\s*:\\s*'([^']+)'");
+        NSString *audioChallenge = WSCNativeMatch(html, @"captchaAudioChallenge\\s*:\\s*'([^']+)'");
+        NSString *icid = WSCNativeMatch(html, @"'&icid='\\s*\\+\\s*encodeURIComponent\\(\\s*'([^']+)'\\s*\\)");
+        NSString *env = WSCNativeMatch(html, @"'&ddCaptchaEnv='\\s*\\+\\s*encodeURIComponent\\(\\s*'([^']+)'\\s*\\)");
+        NSString *referer = WSCNativeMatch(html, @"ddm\\.referer\\s*=\\s*htmlDecode\\(\\s*'([^']+)'\\s*\\)");
+
+        if (!audioPath.length || !cid.length || !hash.length || !userEnv.length || !seed.length) {
+            self.statusLabel.text = @"Could not read the audio challenge. Tap Reload check.";
+            return;
+        }
+
+        self.config = @{
+            @"audio": WSCNativeDecode(audioPath),
+            @"cid": WSCNativeDecode(cid),
+            @"hash": WSCNativeDecode(hash),
+            @"userEnv": WSCNativeDecode(userEnv),
+            @"s": WSCNativeDecode(sParam ?: @""),
+            @"ua": WSCNativeDecode(ua ?: WSCWebUserAgent()),
+            @"seed": WSCNativeDecode(seed),
+            @"audioChallenge": WSCNativeDecode(audioChallenge ?: @""),
+            @"icid": WSCNativeDecode(icid ?: @""),
+            @"env": WSCNativeDecode(env ?: @""),
+            @"referer": WSCNativeDecode(referer ?: @"https://api-auth.soundcloud.com/")
+        };
+        self.statusLabel.text = @"Ready. Tap Play audio.";
+        self.playButton.enabled = YES;
+        self.verifyButton.enabled = YES;
+    }];
+    [http start];
+    [http release];
+}
+
+- (void)playTapped:(id)sender
+{
+    NSString *audio = WSCString(self.config[@"audio"]);
+    NSURL *url = [NSURL URLWithString:audio relativeToURL:[NSURL URLWithString:self.challengeURL]];
+    if (!url) {
+        self.statusLabel.text = @"Audio URL is missing.";
+        return;
+    }
+    if (!self.player)
+        self.player = [[AVPlayer alloc] initWithURL:url];
+    [self.player seekToTime:kCMTimeZero];
+    [self.player play];
+    self.statusLabel.text = @"Playing. Enter the six digits you hear.";
+}
+
+- (void)verifyTapped:(id)sender
+{
+    [self.codeField resignFirstResponder];
+    NSString *code = [[self.codeField.text stringByReplacingOccurrencesOfString:@" " withString:@""] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (code.length != 6) {
+        self.statusLabel.text = @"Enter all six digits.";
+        return;
+    }
+
+    NSURL *base = [NSURL URLWithString:self.challengeURL];
+    NSMutableArray *parts = [NSMutableArray array];
+    void (^add)(NSString *, NSString *) = ^(NSString *key, NSString *value) {
+        [parts addObject:[NSString stringWithFormat:@"%@=%@", key, WSCNativeEncode(value)]];
+    };
+    add(@"cid", WSCString(self.config[@"cid"]));
+    add(@"icid", WSCString(self.config[@"icid"]));
+    add(@"ccid", @"");
+    add(@"userEnv", WSCString(self.config[@"userEnv"]));
+    add(@"dm", @"");
+    add(@"ddCaptchaChallenge", WSCString(self.config[@"seed"]));
+    add(@"ddCaptchaResponse", code);
+    add(@"ddCaptchaEnv", WSCString(self.config[@"env"]));
+    add(@"ddCaptchaAudioChallenge", WSCString(self.config[@"audioChallenge"]));
+    add(@"hash", WSCString(self.config[@"hash"]));
+    add(@"ua", WSCString(self.config[@"ua"]));
+    add(@"referer", WSCString(self.config[@"referer"]));
+    add(@"parent_url", self.challengeURL);
+    add(@"x-forwarded-for", @"");
+    add(@"s", WSCString(self.config[@"s"]));
+    add(@"ir", @"");
+
+    NSString *urlString = [NSString stringWithFormat:@"%@://%@/captcha/check?%@", base.scheme, base.host, [parts componentsJoinedByString:@"&"]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:urlString]
+                                                           cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                       timeoutInterval:30];
+    [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
+    [request setValue:self.challengeURL forHTTPHeaderField:@"Referer"];
+
+    self.verifyButton.enabled = NO;
+    self.statusLabel.text = @"Checking...";
+    WSCLoginHTTP *http = [[WSCLoginHTTP alloc] initWithRequest:request
+                                                    completion:^(NSData *data, NSHTTPURLResponse *response, NSURL *finalURL, NSString *location, NSError *error) {
+        self.verifyButton.enabled = YES;
+        id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+        NSString *cookie = [json isKindOfClass:[NSDictionary class]] ? WSCString(json[@"cookie"]) : nil;
+        if (!error && response.statusCode >= 200 && response.statusCode < 400 && cookie.length) {
+            WSCSetDataDomeCookie(cookie);
+            [self finishSolved:YES];
+            return;
+        }
+        self.statusLabel.text = @"That code was not accepted. Tap Reload check and try again.";
+    }];
+    [http start];
+    [http release];
+}
+
+- (void)reloadTapped:(id)sender
+{
+    [self.player pause];
+    self.player = nil;
+    self.config = nil;
+    self.codeField.text = @"";
+    [self fetchChallenge];
+}
+
+- (void)cancelTapped:(id)sender
+{
+    [self finishSolved:NO];
+}
+
+- (void)finishSolved:(BOOL)solved
+{
+    if (self.finished)
+        return;
+    self.finished = YES;
+    [self.player pause];
+    WSCDataDomeCompletion completion = [[self.completion copy] autorelease];
+    self.completion = nil;
+    UIViewController *presenter = self.navigationController ?: self;
+    [presenter dismissViewControllerAnimated:YES completion:^{
+        if (completion)
+            completion(solved);
+    }];
+}
+
+- (void)dealloc
+{
+    [_challengeURL release];
+    [_completion release];
+    [_config release];
+    [_player release];
+    [_statusLabel release];
+    [_playButton release];
+    [_verifyButton release];
+    [_reloadButton release];
+    [_codeField release];
+    [super dealloc];
+}
+@end
+
 static void WSCPresentDataDomeChallenge(NSString *challengeURL, id authObject)
 {
     if (WSCDataDomeRound >= 3) {
@@ -1257,7 +1575,7 @@ static void WSCPresentDataDomeChallenge(NSString *challengeURL, id authObject)
             return;
         }
 
-        WSCDataDomeController *controller = [[WSCDataDomeController alloc] initWithChallengeURL:challengeURL
+        WSCNativeCaptchaController *controller = [[WSCNativeCaptchaController alloc] initWithChallengeURL:challengeURL
                                                                                      completion:^(BOOL solved) {
             if (solved) {
                 WSCPerformLogin(WSCPendingUsername, WSCPendingPassword, WSCPendingAuthObject);
