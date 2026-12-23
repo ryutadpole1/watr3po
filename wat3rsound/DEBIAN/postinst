@@ -1,4 +1,5 @@
 #!/bin/sh
+rm -f /usr/share/wat3rsound/datadome.js
 mkdir -p /var/mobile/Documents
 if [ ! -f /var/mobile/Documents/wat3rsound.json ]; then
     printf '{\n    "client_id": "",\n    "oauth_token": "",\n    "user_id": ""\n}\n' > /var/mobile/Documents/wat3rsound.json

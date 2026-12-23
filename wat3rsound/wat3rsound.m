@@ -974,43 +974,19 @@ static void WSCLoginFailed(id authObject, NSError *error)
         [alert release];
     });
 }
-static NSString *WSCDataDomeJS(void)
+static NSString *WSCDataDomeUIJS(void)
 {
     static NSString *javascript;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        NSString *path = @"/usr/share/wat3rsound/datadome.js";
+        NSString *path = @"/usr/share/wat3rsound/datadome-ui.js";
         javascript = [[NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL] retain];
         if (!javascript.length) {
-            WSCLog(@"DataDome JavaScript resource is missing at %@", path);
+            WSCLog(@"DataDome UI resource is missing at %@", path);
             javascript = [@"" retain];
         }
     });
     return javascript;
-}
-
-static NSString *WSCBase64String(NSData *data)
-{
-    static const char table[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    const unsigned char *bytes = data.bytes;
-    NSUInteger length = data.length;
-    NSMutableData *encoded = [NSMutableData dataWithCapacity:((length + 2) / 3) * 4];
-    for (NSUInteger i = 0; i < length; i += 3) {
-        NSUInteger remaining = length - i;
-        unsigned int value = (unsigned int)bytes[i] << 16;
-        if (remaining > 1)
-            value |= (unsigned int)bytes[i + 1] << 8;
-        if (remaining > 2)
-            value |= bytes[i + 2];
-
-        char out[4];
-        out[0] = table[(value >> 18) & 0x3F];
-        out[1] = table[(value >> 12) & 0x3F];
-        out[2] = remaining > 1 ? table[(value >> 6) & 0x3F] : '=';
-        out[3] = remaining > 2 ? table[value & 0x3F] : '=';
-        [encoded appendBytes:out length:4];
-    }
-    return [[[NSString alloc] initWithData:encoded encoding:NSASCIIStringEncoding] autorelease];
 }
 
 static void WSCSetDataDomeCookie(NSString *cookie)
@@ -1044,6 +1020,45 @@ static void WSCSetDataDomeCookie(NSString *cookie)
 
 
 
+@interface WSCDataDomeProtocol : NSURLProtocol
+@end
+
+@implementation WSCDataDomeProtocol
++ (BOOL)canInitWithRequest:(NSURLRequest *)request
+{
+    return [request.URL.host isEqualToString:@"ct.captcha-delivery.com"];
+}
+
++ (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)request
+{
+    return request;
+}
+
+- (void)startLoading
+{
+    NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc] initWithURL:self.request.URL
+                                                              statusCode:200
+                                                             HTTPVersion:@"HTTP/1.1"
+                                                            headerFields:@{ @"Content-Type": @"application/javascript" }];
+    [self.client URLProtocol:self didReceiveResponse:response cacheStoragePolicy:NSURLCacheStorageNotAllowed];
+    [self.client URLProtocol:self didLoadData:[NSData data]];
+    [self.client URLProtocolDidFinishLoading:self];
+    [response release];
+}
+
+- (void)stopLoading
+{
+}
+@end
+
+static void WSCInstallDataDomeProtocol(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [NSURLProtocol registerClass:[WSCDataDomeProtocol class]];
+    });
+}
+
 @interface WSCDataDomeController : UIViewController <UIWebViewDelegate>
 @property (nonatomic, retain) UIWebView *webView;
 @property (nonatomic, retain) NSString *challengeURL;
@@ -1051,7 +1066,6 @@ static void WSCSetDataDomeCookie(NSString *cookie)
 @property (nonatomic, assign) BOOL finished;
 @property (nonatomic, assign) BOOL injected;
 @property (nonatomic, assign) NSUInteger injectionAttempts;
-@property (nonatomic, assign) BOOL injecting;
 - (id)initWithChallengeURL:(NSString *)url completion:(WSCDataDomeCompletion)completion;
 @end
 
@@ -1107,6 +1121,7 @@ static void WSCSetDataDomeCookie(NSString *cookie)
     [request setValue:WSCWebUserAgent() forHTTPHeaderField:@"User-Agent"];
     [request setValue:@"https://api-auth.soundcloud.com/" forHTTPHeaderField:@"Referer"];
     [request setValue:@"text/html,application/xhtml+xml" forHTTPHeaderField:@"Accept"];
+    WSCInstallDataDomeProtocol();
     [self.webView loadRequest:request];
     [self performSelector:@selector(injectDataDome) withObject:nil afterDelay:3.0];
 }
@@ -1162,69 +1177,23 @@ static void WSCSetDataDomeCookie(NSString *cookie)
 
     NSString *hasBody = [self.webView stringByEvaluatingJavaScriptFromString:@"document.body ? '1' : '0'"];
     if (![hasBody isEqualToString:@"1"]) {
-        [self performSelector:@selector(injectDataDome) withObject:nil afterDelay:3.0];
+        [self performSelector:@selector(injectDataDome) withObject:nil afterDelay:2.0];
         return;
     }
 
-    NSString *state = [self.webView stringByEvaluatingJavaScriptFromString:@"typeof window.sliderCaptcha === 'function' ? (document.getElementById('captcha__element') ? '2' : '1') : '0'"];
-    if ([state isEqualToString:@"2"]) {
+    NSString *javascript = WSCDataDomeUIJS();
+    if (!javascript.length) {
+        WSCLog(@"captcha UI could not be injected: resource missing");
+        return;
+    }
+
+    NSString *result = [self.webView stringByEvaluatingJavaScriptFromString:[javascript stringByAppendingString:@"\n'1';"]];
+    if ([result isEqualToString:@"1"]) {
         self.injected = YES;
-        return;
+        WSCLog(@"captcha UI injected on attempt %lu", (unsigned long)self.injectionAttempts);
+    } else {
+        [self performSelector:@selector(injectDataDome) withObject:nil afterDelay:2.0];
     }
-    if ([state isEqualToString:@"1"]) {
-        self.injected = YES;
-        [self dispatchDataDomeInit];
-        return;
-    }
-
-    if (!self.injecting) {
-        self.injecting = YES;
-        NSString *javascript = WSCDataDomeJS();
-        NSData *data = [javascript dataUsingEncoding:NSUTF8StringEncoding];
-        NSString *encoded = WSCBase64String(data);
-        NSString *loader = [NSString stringWithFormat:
-            @"var s=document.createElement('script');"
-             "s.src='data:text/javascript;base64,%@';"
-             "s.onload=function(){window.__wscDataDomeLoaded=1;};"
-             "s.onerror=function(){window.__wscDataDomeError=1;};"
-             "document.body.appendChild(s);'1';", encoded];
-        NSString *result = [self.webView stringByEvaluatingJavaScriptFromString:loader];
-        WSCLog(@"captcha loader injected (%lu bytes): %@", (unsigned long)encoded.length, result ?: @"nil");
-        if (!result)
-            self.injecting = NO;
-    }
-
-    [self performSelector:@selector(checkDataDomeInjection) withObject:nil afterDelay:3.0];
-}
-
-- (void)checkDataDomeInjection
-{
-    if (self.injected || self.injectionAttempts >= 10)
-        return;
-    NSString *state = [self.webView stringByEvaluatingJavaScriptFromString:@"typeof window.sliderCaptcha === 'function' ? (document.getElementById('captcha__element') ? '2' : '1') : '0'"];
-    if ([state isEqualToString:@"2"]) {
-        self.injected = YES;
-        WSCLog(@"captcha script loaded on attempt %lu", (unsigned long)self.injectionAttempts);
-        return;
-    }
-    if ([state isEqualToString:@"1"]) {
-        [self dispatchDataDomeInit];
-        NSString *after = [self.webView stringByEvaluatingJavaScriptFromString:@"document.getElementById('captcha__element') ? '1' : '0'"];
-        if ([after isEqualToString:@"1"]) {
-            self.injected = YES;
-            WSCLog(@"captcha rendered on attempt %lu", (unsigned long)self.injectionAttempts);
-            return;
-        }
-        [self.webView stringByEvaluatingJavaScriptFromString:@"window.__wscDataDomeInit=0;"];
-    }
-    self.injecting = NO;
-    [self injectDataDome];
-}
-
-- (void)dispatchDataDomeInit
-{
-    NSString *dispatch = @"try{var ev=document.createEvent('Event');ev.initEvent('DOMContentLoaded',true,true);document.dispatchEvent(ev);}catch(e){};window.__wscDataDomeInit=1;";
-    [self.webView stringByEvaluatingJavaScriptFromString:dispatch];
 }
 
 - (void)webView:(UIWebView *)webView didFailLoadWithError:(NSError *)error
