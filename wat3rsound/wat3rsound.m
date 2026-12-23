@@ -1402,7 +1402,14 @@ static NSString *WSCNativeEncode(NSString *value)
 {
     [super viewDidAppear:animated];
     self.view.userInteractionEnabled = YES;
-    if ([[UIApplication sharedApplication] isIgnoringInteractionEvents])
+    self.view.window.userInteractionEnabled = YES;
+    UIView *view = self.view;
+    while (view) {
+        view.userInteractionEnabled = YES;
+        view = view.superview;
+    }
+    NSInteger guard = 0;
+    while ([[UIApplication sharedApplication] isIgnoringInteractionEvents] && guard++ < 20)
         [[UIApplication sharedApplication] endIgnoringInteractionEvents];
 }
 
@@ -1465,7 +1472,10 @@ static NSString *WSCNativeEncode(NSString *value)
             NSString *title = WSCNativeMatch(html, @"<title>([^<]*)</title>") ?: @"no title";
             NSString *debugPath = @"/var/mobile/Library/Preferences/wat3rsound-check.html";
             [data writeToFile:debugPath atomically:YES];
-            self.statusLabel.text = [NSString stringWithFormat:@"Could not read the check (%lu bytes, %@). Saved to Preferences/wat3rsound-check.html.", (unsigned long)data.length, title];
+            if ([title rangeOfString:@"device" options:NSCaseInsensitiveSearch].location != NSNotFound)
+                self.statusLabel.text = @"DataDome sent a Device check page. It has no audio puzzle and needs JavaScript. Tap Reload or try another network.";
+            else
+                self.statusLabel.text = [NSString stringWithFormat:@"Could not read the check (%lu bytes, %@). Saved to Preferences/wat3rsound-check.html.", (unsigned long)data.length, title];
             return;
         }
 
