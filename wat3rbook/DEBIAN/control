@@ -1,0 +1,9 @@
+Package: com.wat3ruse.wat3rbook
+Name: wat3rbook
+Version: 0.1.0~beta1
+Architecture: iphoneos-arm
+Description: Compatibility fix for old Facebook builds on iOS 6. Reports FBAppVersion 544.0.0.57.70, FBPlatformVersion 544.0.0 and bundle version 544.0.0 inside the app without editing the signed binary, suppresses forced-update alerts, rewrites the FBAV User-Agent token, and can import Facebook web-session cookies from /var/mobile/Documents/wat3rbook.json. Facebook's server-side minimum client version and system-account integration are not fully solved by this tweak.
+Maintainer: wat3ruse
+Author: wat3ruse
+Section: Tweaks
+Depends: mobilesubstrate, firmware (>= 6.0)

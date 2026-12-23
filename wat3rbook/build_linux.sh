@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 VERSION=$(awk '/^Version:/ {print $2}' DEBIAN/control)
-DEB="packages/com.wat3ruse.messengeri6fix_${VERSION}_iphoneos-arm.deb"
+DEB="packages/com.wat3ruse.wat3rbook_${VERSION}_iphoneos-arm.deb"
 TOOLCHAIN="${THEOS_TOOLCHAIN:-$HOME/theos/toolchain/linux/iphone/bin}"
 SDK="${IOS_SDK:-/tmp/ios-sdk}"
 CC="$TOOLCHAIN/clang"
@@ -25,19 +25,19 @@ cp -a layout/. .build/
     -framework Foundation \
     -framework UIKit \
     -lobjc \
-    -Wl,-install_name,/Library/MobileSubstrate/DynamicLibraries/MessengerFix.dylib \
+    -Wl,-install_name,/Library/MobileSubstrate/DynamicLibraries/Wat3rbook.dylib \
     -Wl,-undefined,dynamic_lookup \
     -Wno-deprecated-declarations \
-    -o .build/Library/MobileSubstrate/DynamicLibraries/MessengerFix.dylib \
-    MessengerFix.m
+    -o .build/Library/MobileSubstrate/DynamicLibraries/Wat3rbook.dylib \
+    Wat3rbook.m
 
-"$LDID" -S .build/Library/MobileSubstrate/DynamicLibraries/MessengerFix.dylib
+"$LDID" -S .build/Library/MobileSubstrate/DynamicLibraries/Wat3rbook.dylib
 cp -a DEBIAN .build/DEBIAN
 chmod -R g-s .build
 find .build -type d -exec chmod 755 {} +
 chmod 755 .build/DEBIAN/control
-chmod 755 .build/Library/MobileSubstrate/DynamicLibraries/MessengerFix.dylib
-chmod 644 .build/Library/MobileSubstrate/DynamicLibraries/MessengerFix.plist
-chmod 644 .build/var/mobile/Documents/messenger.example.json
+chmod 755 .build/Library/MobileSubstrate/DynamicLibraries/Wat3rbook.dylib
+chmod 644 .build/Library/MobileSubstrate/DynamicLibraries/Wat3rbook.plist
+chmod 644 .build/var/mobile/Documents/wat3rbook.example.json
 dpkg-deb -Zgzip --root-owner-group -b .build "$DEB"
 echo "built $DEB"

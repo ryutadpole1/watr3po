@@ -13,21 +13,6 @@ Description: FutiOS is an ESPN and SofaScore football scores, tables, lineups, t
 Author: ryutadpole1
 Name: FutiOS
 
-Package: com.wat3ruse.messengeri6fix
-Version: 0.1.0~beta1
-Architecture: iphoneos-arm
-Maintainer: wat3ruse
-Depends: mobilesubstrate, firmware (>= 6.0)
-Filename: debs/com.wat3ruse.messengeri6fix_0.1.0~beta1_iphoneos-arm.deb
-Size: 6066
-MD5sum: 627c531d8f76d7cb9f9b4ec516248eb4
-SHA1: 6dcb254e94e45f51671b0b4aaebb69011d91436e
-SHA256: ff0963b4970c9c13af5ef3f5579f299bc6cdc941ed6050e831aa93e78428bf34
-Section: Tweaks
-Description: Compatibility fix for old Facebook Messenger builds on iOS 6. Reports FBAppVersion 447.0.0.43.106 and FBPlatformVersion 447.0.0 without editing the signed app, suppresses forced-update alerts, rewrites the FBAV token in the User-Agent, and can import Facebook web-session cookies from /var/mobile/Documents/messenger.json for login-less session restore. Server-side minimum-version and end-to-end-encryption rules are outside the tweak's control.
-Author: wat3ruse
-Name: Messenger iOS 6 Fix
-
 Package: com.wat3ruse.pinteresti6fix
 Version: 1.0.1
 Architecture: iphoneos-arm
@@ -177,6 +162,36 @@ Section: Apps
 Description: Patched SoundCloud 2.7.2 app for iOS 6. Installs the decrypted SoundCloud app and depends on the wat3rsound tweak, which performs the login and API fixes. Use the pre-patched IPA from the repo instead if you cannot use MobileSubstrate.
 Author: ryutadpole1
 Name: SoundCloud 2.7.2 (wat3rsound)
+
+Package: com.wat3ruse.wat3rbook
+Version: 0.1.0~beta1
+Architecture: iphoneos-arm
+Maintainer: wat3ruse
+Depends: mobilesubstrate, firmware (>= 6.0)
+Filename: debs/com.wat3ruse.wat3rbook_0.1.0~beta1_iphoneos-arm.deb
+Size: 6186
+MD5sum: eccb9b94e3dbde758bc7b11331e0477d
+SHA1: e327be13dd688eeb638514759dc608d271216901
+SHA256: 9b8d60081f93dbdc5a53d49774915450ac9ebf0b9a183a1c3707b56754122359
+Section: Tweaks
+Description: Compatibility fix for old Facebook builds on iOS 6. Reports FBAppVersion 544.0.0.57.70, FBPlatformVersion 544.0.0 and bundle version 544.0.0 inside the app without editing the signed binary, suppresses forced-update alerts, rewrites the FBAV User-Agent token, and can import Facebook web-session cookies from /var/mobile/Documents/wat3rbook.json. Facebook's server-side minimum client version and system-account integration are not fully solved by this tweak.
+Author: wat3ruse
+Name: wat3rbook
+
+Package: com.wat3ruse.wat3rbookmsg
+Version: 0.1.0~beta1
+Architecture: iphoneos-arm
+Maintainer: wat3ruse
+Depends: mobilesubstrate, firmware (>= 6.0)
+Filename: debs/com.wat3ruse.wat3rbookmsg_0.1.0~beta1_iphoneos-arm.deb
+Size: 6164
+MD5sum: 2d5132d1f3c2dff055ab2064a0d72b4c
+SHA1: c85797ed97ffd44116facad7053063779259eaed
+SHA256: 9431b6f60212843c9f348bffeb455b3f4d7124a046dfb6ebd55a160f8e677f97
+Section: Tweaks
+Description: Compatibility fix for old Facebook Messenger builds on iOS 6. Reports FBAppVersion 447.0.0.43.106 and FBPlatformVersion 447.0.0 without editing the signed app, suppresses forced-update alerts, rewrites the FBAV token in the User-Agent, and can import Facebook web-session cookies from /var/mobile/Documents/messenger.json for login-less session restore. Server-side minimum-version and end-to-end-encryption rules are outside the tweak's control.
+Author: wat3ruse
+Name: wat3rbook-MSG
 
 Package: com.wat3ruse.wat3rsound
 Version: 0.2.0~beta1
