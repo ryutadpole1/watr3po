@@ -16,6 +16,7 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - The tweak fetches the challenge page natively, reads `captchaAudioChallengePath` and the check parameters, and plays the six digits with `AVPlayer`.
 - Typing the code sends a direct GET to `/captcha/check` with `ddCaptchaResponse`. The returned `datadome` cookie is stored for `.soundcloud.com`, and sign-in retries immediately.
 - This avoids DataDome's JavaScript, the “Verifying device” page, and the dead WebView buttons entirely.
+- The pre-patched IPA at `ipas/SoundCloud-2.7.2-wat3rsound.ipa` was rebuilt with the 0.2.5 dylib. If you use the IPA, reinstall this IPA; Cydia updates do not replace the dylib embedded in an already-installed IPA.
 
 ## wat3rsound 0.2.4 beta
 
