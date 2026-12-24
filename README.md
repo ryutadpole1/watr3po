@@ -12,6 +12,14 @@ Repo URL: `https://ryutadpole1.github.io/watr3po/`
 - **SoundCloud 2.7.2 (wat3rsound)** (`com.wat3ruse.soundcloud272`) — Cydia app package that installs the decrypted SoundCloud 2.7.2 app and depends on `com.wat3ruse.wat3rsound`.
 - **FutiOS** (`com.wat3ruse.futios`) — ESPN and SofaScore football scores, league tables, full club and nation profiles, FotMob-style lineups, player profiles, transfers, trophies, goal events, news, TV listings and club following for **iOS 6.0+**. **iOS 5 support is deprecated and removed.**
 
+## FutiOS for Android (beta)
+
+The first Android port lives in [`futios-android/`](futios-android/). It targets API 37 (Android 17) with a minimum of API 24 (Android 7.0).
+
+Installable APK: [`futios-android/out/FutiOS-0.1.0-android-debug.apk`](futios-android/out/FutiOS-0.1.0-android-debug.apk)
+
+This build covers the core iOS app flow: date scoreboards, league tables, match events/stats/lineups, club and nation following, and the info screen. Team profiles, player profiles, news and TV tabs are the next phase. Build instructions are in [`futios-android/README.md`](futios-android/README.md). This is an Android APK, not a Cydia/Debian package, so it does not appear in `Packages`.
+
 ## wat3rbook / wat3rbook-MSG 0.1.0 beta
 
 Two separate compatibility packages:

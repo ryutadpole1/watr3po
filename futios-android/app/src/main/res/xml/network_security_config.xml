@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/isrg_root_x1" />
+            <certificates src="@raw/isrg_root_x2" />
+            <certificates src="@raw/isrg_root_yr" />
+            <certificates src="@raw/isrg_root_ye" />
+            <certificates src="@raw/usertrust_rsa" />
+            <certificates src="@raw/starfield_g2" />
+            <certificates src="@raw/gts_root_r4" />
+            <certificates src="@raw/globalsign_root_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
